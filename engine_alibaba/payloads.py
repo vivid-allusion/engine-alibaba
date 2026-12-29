@@ -72,6 +72,8 @@ def build_input(
     if spec.category == "AUD":
         if not parameters.get("voice"):
             raise EngineError(f"{spec.model} needs a voice: set the voice setting to a voice ID")
+        if "sample_rate" in parameters:
+            parameters["sample_rate"] = _to_int(parameters["sample_rate"])
         return {"input": {"text": prompt, **parameters}}, warnings
     if spec.model.startswith(("wan2.7-image", "qwen-image", "z-image")):
         return _wan_image_body(spec, parameters, prompt, item), warnings
