@@ -1,0 +1,123 @@
+id = "happywan-prime"
+label = "HappyWan Prime"
+category = "VID"
+platform = "alibaba"
+endpoint = "happywan-prime"
+description = "HappyWan Prime through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "video"
+prompt = "optional"
+image_url_param = "image_urls"
+slots = ["first_frame", "last_frame", "reference_image", "reference_video", "reference_audio"]
+media_lists = ["image_urls", "reference_image", "reference_video", "reference_audio"]
+duration_param_name = "duration"
+
+[params.reference_task_type]
+label = "Task type"
+type = "select"
+default = "auto"
+options = [
+  { value = "auto", label = "auto" },
+  { value = "reference", label = "reference" },
+  { value = "edit", label = "edit" },
+  { value = "extend", label = "extend" },
+]
+note = "Text and first or last frame tasks use `auto`. `edit` always sends ratio `adaptive` and duration -1. `extend` takes videos only and always sends ratio `adaptive`."
+
+[params.resolution]
+label = "Resolution"
+type = "select"
+default = "1080P"
+options = [
+  { value = "480P", label = "480P" },
+  { value = "720P", label = "720P" },
+  { value = "1080P", label = "1080P" },
+  { value = "4K", label = "4K" },
+]
+note = "Output resolution."
+
+[params.dynamic_range]
+label = "Dynamic range"
+type = "select"
+default = "sdr"
+options = [
+  { value = "sdr", label = "sdr" },
+  { value = "hdr", label = "hdr" },
+]
+note = "`hdr` needs resolution `4K`."
+
+[params.ratio]
+label = "Aspect ratio"
+type = "select"
+default = "adaptive"
+options = [
+  { value = "adaptive", label = "adaptive" },
+  { value = "21:9", label = "21:9" },
+  { value = "16:9", label = "16:9" },
+  { value = "4:3", label = "4:3" },
+  { value = "1:1", label = "1:1" },
+  { value = "3:4", label = "3:4" },
+  { value = "9:16", label = "9:16" },
+  { value = "UHD", label = "UHD" },
+  { value = "DCI", label = "DCI" },
+]
+note = "`adaptive` follows the input media and the prompt. `UHD` and `DCI` need resolution `4K`."
+
+[params.duration]
+label = "Duration"
+type = "integer"
+default = -1
+min = -1
+max = 45
+note = "Seconds, 2 to 45; -1 lets the model choose."
+
+[params.audio]
+label = "Audio"
+type = "boolean"
+default = true
+note = "Whether the video has sound."
+
+[params.return_last_frame]
+label = "Return last frame"
+type = "boolean"
+default = false
+note = "Also save the last frame as a JPEG."
+
+[params.output_format]
+label = "Output format"
+type = "select"
+default = "mp4"
+options = [
+  { value = "mp4", label = "mp4" },
+  { value = "mov", label = "mov" },
+]
+note = "Video file format."
+
+[params.watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Add a watermark."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "eu-central-1"
+options = [
+  { value = "ap-southeast-1", label = "Singapore" },
+  { value = "cn-beijing", label = "China (Beijing)" },
+  { value = "us-east-1", label = "US (Virginia)" },
+  { value = "ap-northeast-1", label = "Japan (Tokyo)" },
+  { value = "eu-central-1", label = "Germany (Frankfurt)" },
+  { value = "cn-hongkong", label = "China (Hong Kong)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

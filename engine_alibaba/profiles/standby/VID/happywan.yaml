@@ -1,0 +1,17 @@
+platform: alibaba
+media_type: video
+endpoint: happywan
+description: HappyWan
+parameters:
+  resolution: "720P"
+  duration: 5
+prompt_prefix: ""
+prompt_suffix: ""
+image_url_param: image_urls
+slots:
+  - first_frame
+  - last_frame
+  - reference_image
+  - reference_video
+  - reference_audio
+duration_param_name: duration
