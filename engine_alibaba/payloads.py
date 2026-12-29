@@ -61,6 +61,10 @@ def build_input(
             continue
         parameters[key] = encode_param(key, value, spec)
     _add_duration(parameters, profile, spec, item, warnings)
+    if spec.model in ("pixverse/pixverse-v6-t2v", "pixverse/pixverse-v6-r2v"):
+        ratio = parameters.pop("ratio", "16:9")
+        tier = parameters.pop("resolution", "720P")
+        parameters["size"] = _PIXVERSE_SIZES[tier][_PIXVERSE_RATIOS.index(ratio)]
 
     media = _media(spec.model, item)
     task = parameters.get("reference_task_type")
@@ -111,7 +115,34 @@ def _happyhorse_media(model: str, item: InputFile) -> list[dict]:
     return sorted(media, key=lambda entry: list(limits).index(entry["type"]))
 
 
+# Alibaba's PixVerse size table, per resolution, in the order of _PIXVERSE_RATIOS.
+_PIXVERSE_RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16", "3:2", "2:3", "21:9"]
+_PIXVERSE_SIZES = {
+    "360P": ["640*360", "640*480", "640*640", "480*640", "360*640", "640*432", "432*640", "640*288"],
+    "540P": ["1024*576", "1024*768", "1024*1024", "768*1024", "576*1024", "1024*688", "688*1024", "1024*448"],
+    "720P": ["1280*720", "1108*832", "960*960", "832*1108", "720*1280", "1200*800", "800*1200", "1280*560"],
+    "1080P": ["1920*1080", "1664*1248", "1440*1440", "1248*1664", "1080*1920", "1776*1184", "1184*1776", "1920*832"],
+}
+
+
+def _pixverse_media(model: str, item: InputFile) -> list[dict]:
+    kind = model.rsplit("-", 1)[1]
+    if kind == "r2v":
+        urls = (item.references or {}).get("reference_image", [])
+        types = ["image_url"] * len(urls)
+        wanted, ok = "1 to 7", 1 <= len(urls) <= 7
+    else:
+        urls = item.reference_urls
+        types = {"t2v": [], "it2v": ["image_url"], "kf2v": ["first_frame", "last_frame"]}[kind]
+        wanted, ok = str(len(types)), len(urls) == len(types)
+    if not ok:
+        raise EngineError(f"{model} takes {wanted} pictures; {item.path.name} has {len(urls)}")
+    return [{"type": t, "url": u} for t, u in zip(types, urls)]
+
+
 def _media(model: str, item: InputFile) -> list[dict]:
+    if model.startswith("pixverse/"):
+        return _pixverse_media(model, item)
     if model.startswith("happyhorse-"):
         return _happyhorse_media(model, item)
     if model == "wan2.7-r2v":
