@@ -40,6 +40,7 @@ SUBMIT_PATH = "api/v1/services/aigc/video-generation/video-synthesis"
 STATUS_PATH = "api/v1/tasks/{id}"
 UPLOAD_PATH = "api/v1/uploads"
 IMAGE_TASK_PATH = "api/v1/services/aigc/image-generation/generation"
+SPEECH_PATH = "api/v1/services/audio/tts/SpeechSynthesizer"
 IMAGE_PATH = "api/v1/services/aigc/multimodal-generation/generation"
 
 #: HappyWan answers only on the workspace's own address, in the key's region.
@@ -139,7 +140,9 @@ class Engine:
                 if not holder[key].startswith(REMOTE_PREFIXES):
                     holder[key] = self._upload(spec.model, holder[key], prefix)
 
-            if spec.model.startswith(("wan2.7-image", "qwen-image", "z-image")):
+            if spec.category == "AUD":
+                urls = self._synthesize(api_payload, prefix, spec)
+            elif spec.model.startswith(("wan2.7-image", "qwen-image", "z-image")):
                 urls = self._generate_images(api_payload, prefix, spec)
             else:
                 urls = tasks.output_urls(self._dispatch(api_payload, prefix, spec))
@@ -215,6 +218,12 @@ class Engine:
         """The picture models answer in the same call. A resent call can be billed again."""
         data = self._make_request(prefix, retries=0)("POST", IMAGE_PATH, {"model": spec.model, **payload})
         return tasks.output_urls(data.get("output") or {})
+
+    def _synthesize(self, payload: dict, prefix: str, spec: EndpointSpec) -> list[str]:
+        """Speech answers in the same call, as a link to the sound. A resent call can be billed again."""
+        data = self._make_request(prefix, retries=0)("POST", SPEECH_PATH, {"model": spec.model, **payload})
+        url = ((data.get("output") or {}).get("audio") or {}).get("url")
+        return [url] if url else []
 
     def _dispatch(self, payload: dict, prefix: str, spec: EndpointSpec) -> dict:
         """Submit the task, wait for it, return its finished ``output``."""
@@ -294,7 +303,7 @@ class Engine:
             media_type,
             stem,
             index,
-            output_format=outputs.clean_format((self._profile.get("parameters") or {}).get("output_format")),
+            output_format=outputs.requested_format(self._profile, media_type),
             on_download=lambda: self._emit(f"{prefix} ⬇️  Downloading..."),
             on_saved=on_saved,
         )
@@ -345,10 +354,12 @@ class Engine:
                 "No workspace id: set the workspace_id setting or ALIBABA_WORKSPACE_ID. Find it under "
                 "https://modelstudio.console.alibabacloud.com/ap-southeast-1/settings/workspace"
             )
-        if region not in REGIONS:
+        declared = self._catalog.get(self._profile["endpoint"]).params.get("region") or {}
+        offered = [str(option.get("value")) for option in declared.get("options") or ()]
+        if region not in (offered or REGIONS):
             raise EngineError(
                 f"Unknown region {region!r} in the region setting or ALIBABA_REGION: use the region your "
-                f"workspace and key belong to, one of {', '.join(REGIONS)}"
+                f"workspace and key belong to, one of {', '.join(offered or REGIONS)}"
             )
         return f"https://{workspace}.{region}.maas.aliyuncs.com"
 

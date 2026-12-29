@@ -39,14 +39,26 @@ def clean_format(value) -> str:
     return text if text and all(char.isalnum() for char in text) else ""
 
 
+def requested_format(profile: dict, media_type: str) -> str:
+    """The file format the profile asks for; for sound it is the request's own ``format``."""
+    params = profile.get("parameters") or {}
+    return clean_format(params.get("output_format") or (params.get("format") if media_type == "audio" else ""))
+
+
 def default_extension(profile: dict, media_type: str) -> str:
     """Extension for a precomputed name (the error placeholder's path)."""
-    output_format = clean_format((profile.get("parameters") or {}).get("output_format"))
+    output_format = requested_format(profile, media_type)
     return f".{output_format}" if output_format else DEFAULT_EXTENSIONS.get(media_type, ".png")
 
 
 def sniff_extension(data: bytes, media_type: str, output_format: str = "") -> str:
-    """Real extension from the stream's magic bytes; raw bytes get the requested format's."""
+    """Real extension from the stream's magic bytes; raw bytes get the requested format's.
+
+    Sound is named for the format asked for: raw pcm has no magic bytes, and wav or opus
+    may be sniffed as something else.
+    """
+    if media_type == "audio" and output_format:
+        return f".{output_format}"
     for magic, ext in _MAGIC:
         if data.startswith(magic):
             return ext

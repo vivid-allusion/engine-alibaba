@@ -69,6 +69,10 @@ def build_input(
         tier = parameters.pop("resolution", "720P")
         parameters["size"] = _PIXVERSE_SIZES[tier][_PIXVERSE_RATIOS.index(ratio)]
 
+    if spec.category == "AUD":
+        if not parameters.get("voice"):
+            raise EngineError(f"{spec.model} needs a voice: set the voice setting to a voice ID")
+        return {"input": {"text": prompt, **parameters}}, warnings
     if spec.model.startswith(("wan2.7-image", "qwen-image", "z-image")):
         return _wan_image_body(spec, parameters, prompt, item), warnings
     if spec.model == "vidu/vidu-image_reference2image":
