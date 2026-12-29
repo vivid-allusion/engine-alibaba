@@ -71,6 +71,8 @@ def build_input(
 
     if spec.model.startswith("wan2.7-image"):
         return _wan_image_body(spec, parameters, prompt, item), warnings
+    if spec.model == "vidu/vidu-image_reference2image":
+        return _vidu_image_body(spec, parameters, prompt, item), warnings
 
     media = _media(spec.model, item)
     task = parameters.get("reference_task_type")
@@ -112,6 +114,16 @@ def _wan_image_body(spec: EndpointSpec, parameters: dict, prompt: str, item: Inp
             ref = f"data:{mime};base64,{base64.b64encode(Path(ref).read_bytes()).decode()}"
         content.append({"image": ref})
     content.append({"text": prompt})
+    return {"input": {"messages": [{"role": "user", "content": content}]}, "parameters": parameters}
+
+
+def _vidu_image_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
+    pictures = item.reference_urls
+    if len(pictures) > 14:
+        raise EngineError(f"{spec.model} takes at most 14 pictures; {item.path.name} has {len(pictures)}")
+    # The task fails without n, and 1 is the only value it takes.
+    parameters["n"] = 1
+    content = [{"text": prompt}, *({"image": ref} for ref in pictures)]
     return {"input": {"messages": [{"role": "user", "content": content}]}, "parameters": parameters}
 
 

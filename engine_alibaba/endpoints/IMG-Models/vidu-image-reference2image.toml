@@ -1,0 +1,81 @@
+id = "vidu-image-reference2image"
+label = "Vidu Image"
+category = "IMG"
+platform = "alibaba"
+endpoint = "vidu/vidu-image_reference2image"
+description = "Vidu pictures from words and from up to fourteen pictures, through Alibaba Cloud Model Studio (Singapore only)."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "image"
+prompt = "required"
+
+[params.size]
+label = "Size"
+type = "select"
+default = "1024*1024"
+options = [
+  { value = "1024*1024", label = "1024*1024" },
+  { value = "720*1440", label = "720*1440" },
+  { value = "1440*720", label = "1440*720" },
+  { value = "1024*768", label = "1024*768" },
+  { value = "768*1024", label = "768*1024" },
+  { value = "1920*1088", label = "1920*1088" },
+  { value = "1088*1920", label = "1088*1920" },
+  { value = "1536*1024", label = "1536*1024" },
+  { value = "1024*1536", label = "1024*1536" },
+  { value = "1920*816", label = "1920*816" },
+  { value = "816*1920", label = "816*1920" },
+  { value = "2048*2048", label = "2048*2048" },
+  { value = "1088*2160", label = "1088*2160" },
+  { value = "2160*1088", label = "2160*1088" },
+  { value = "2736*2048", label = "2736*2048" },
+  { value = "2048*2736", label = "2048*2736" },
+  { value = "2560*1440", label = "2560*1440" },
+  { value = "1440*2560", label = "1440*2560" },
+  { value = "3072*2048", label = "3072*2048" },
+  { value = "2048*3072", label = "2048*3072" },
+  { value = "2560*1104", label = "2560*1104" },
+  { value = "1104*2560", label = "1104*2560" },
+  { value = "2880*2880", label = "2880*2880" },
+  { value = "1440*2880", label = "1440*2880" },
+  { value = "2880*1440", label = "2880*1440" },
+  { value = "3312*2480", label = "3312*2480" },
+  { value = "2480*3312", label = "2480*3312" },
+  { value = "3840*2160", label = "3840*2160" },
+  { value = "2160*3840", label = "2160*3840" },
+  { value = "3520*2352", label = "3520*2352" },
+  { value = "2352*3520", label = "2352*3520" },
+  { value = "3840*1648", label = "3840*1648" },
+  { value = "1648*3840", label = "1648*3840" },
+]
+note = "Output size, width*height."
+
+[params.watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Add a watermark."
+
+[params.seed]
+label = "Seed"
+type = "integer"
+min = 0
+max = 2147483647
+note = "Random when empty or 0."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "ap-southeast-1"
+options = [
+  { value = "ap-southeast-1", label = "Singapore" },
+]
+note = "Vidu pictures run in Singapore only."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

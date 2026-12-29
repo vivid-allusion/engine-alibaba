@@ -39,6 +39,7 @@ DEFAULT_TASK_TIMEOUT = 3600.0
 SUBMIT_PATH = "api/v1/services/aigc/video-generation/video-synthesis"
 STATUS_PATH = "api/v1/tasks/{id}"
 UPLOAD_PATH = "api/v1/uploads"
+IMAGE_TASK_PATH = "api/v1/services/aigc/image-generation/generation"
 IMAGE_PATH = "api/v1/services/aigc/multimodal-generation/generation"
 
 #: HappyWan answers only on the workspace's own address, in the key's region.
@@ -213,8 +214,7 @@ class Engine:
     def _generate_images(self, payload: dict, prefix: str, spec: EndpointSpec) -> list[str]:
         """The picture models answer in the same call. A resent call can be billed again."""
         data = self._make_request(prefix, retries=0)("POST", IMAGE_PATH, {"model": spec.model, **payload})
-        choice = ((data.get("output") or {}).get("choices") or [{}])[0]
-        return [part["image"] for part in (choice.get("message") or {}).get("content") or [] if part.get("image")]
+        return tasks.output_urls(data.get("output") or {})
 
     def _dispatch(self, payload: dict, prefix: str, spec: EndpointSpec) -> dict:
         """Submit the task, wait for it, return its finished ``output``."""
@@ -222,7 +222,8 @@ class Engine:
         if any(holder[key].startswith("oss://") for holder, key in _addresses(payload["input"])):
             headers["X-DashScope-OssResourceResolve"] = "enable"
         # A resent submit can be a second take, billed again.
-        job = tasks.submit(self._make_request(prefix, retries=0), SUBMIT_PATH, {"model": spec.model, **payload},
+        path = IMAGE_TASK_PATH if spec.category == "IMG" else SUBMIT_PATH
+        job = tasks.submit(self._make_request(prefix, retries=0), path, {"model": spec.model, **payload},
                            headers=headers, emit=self._emit, prefix=prefix)
         return tasks.await_job(
             self._make_request(prefix),
@@ -413,6 +414,7 @@ class Engine:
 def _addresses(inputs: dict) -> list[tuple[dict, str]]:
     """Where the request input names a file."""
     found = [(entry, "url") for entry in inputs.get("media", [])]
+    found += [(part, "image") for turn in inputs.get("messages", []) for part in turn["content"] if "image" in part]
     return found + [(inputs, "audio_url")] if "audio_url" in inputs else found
 
 
