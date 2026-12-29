@@ -1,9 +1,17 @@
 # engine-alibaba
 
-Engine for **Alibaba Cloud Model Studio** (https://www.alibabacloud.com/help/en/model-studio/), one key,
-`ALIBABA_API_KEY`. So far it carries video models only: HappyWan and HappyWan Prime (from words, a first
-and/or last frame, references, video editing and video extension) and Wan 2.7 (from words, from frames or a
-clip, from references).
+> **Unofficial.** This is an independent, open-source client for Alibaba Cloud's documented API. Alibaba Cloud did not make it and does not endorse or sponsor it, and we are not affiliated with Alibaba Cloud. The engine is named after the service it connects to. Alibaba Cloud and the model names used here belong to their owners. You use Alibaba Cloud with your own account and your own key, under Alibaba Cloud's own terms.
+
+Engine for **Alibaba Cloud Model Studio** (https://www.alibabacloud.com/help/en/model-studio/): video, picture and
+speech models through one key, `ALIBABA_API_KEY`.
+
+One TOML per model under `engine_alibaba/endpoints/`, 40 in all, written from each model's own page:
+
+| Kind | Models |
+|---|---|
+| Video (20) | HappyWan, HappyWan Prime, Wan 2.7, HappyHorse 1.0 and 1.1, PixVerse v6, Vidu Q2 and Q3 |
+| Pictures (10) | Wan 2.7, Qwen-Image 2.0, Z-Image Turbo, Kling v3 and v4, Vidu |
+| Speech (10) | Qwen-Audio-TTS 3.0 and 3.1, Qwen3-TTS Flash, CosyVoice v2, v3 and v3.5 |
 
 ## The interface
 
@@ -28,7 +36,8 @@ pip install -r requirements.txt
 The models answer only on your workspace's own address,
 `https://{workspace_id}.{region}.maas.aliyuncs.com`. Set the profile's `workspace_id` and `region`
 settings, or `ALIBABA_WORKSPACE_ID` and `ALIBABA_REGION`. The region is the one your key and workspace
-belong to (default `eu-central-1`). A profile `base_url` replaces the address.
+belong to: a key works only in its own region. Not every region offers every model, and a model's own default
+region is in its TOML. A profile `base_url` replaces the address.
 
 ## Media
 
