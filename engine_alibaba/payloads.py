@@ -17,6 +17,9 @@ The rules, all of them learned from a provider rejecting a payload:
 
 from __future__ import annotations
 
+import base64
+import mimetypes
+from pathlib import Path
 from typing import Any
 
 from .catalog import NON_PAYLOAD_KEYS, PROMPT_KEY, EndpointSpec
@@ -66,6 +69,9 @@ def build_input(
         tier = parameters.pop("resolution", "720P")
         parameters["size"] = _PIXVERSE_SIZES[tier][_PIXVERSE_RATIOS.index(ratio)]
 
+    if spec.model.startswith("wan2.7-image"):
+        return _wan_image_body(spec, parameters, prompt, item), warnings
+
     media = _media(spec.model, item)
     task = parameters.get("reference_task_type")
     if task == "extend" and {entry["type"] for entry in media} != {"reference_video"}:
@@ -89,6 +95,24 @@ def build_input(
     if "negative_prompt" in parameters:
         inputs["negative_prompt"] = parameters.pop("negative_prompt")
     return {"input": inputs, "parameters": parameters}, warnings
+
+
+def _wan_image_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
+    """The pictures go before the words, as Alibaba reads them; a local file travels inside the request."""
+    pictures = item.reference_urls
+    if len(pictures) > 9:
+        raise EngineError(f"{spec.model} takes at most 9 pictures; {item.path.name} has {len(pictures)}")
+    parameters.setdefault("size", "2K")
+    if pictures and parameters["size"] == "4K":
+        raise EngineError(f"4K is for words only: {item.path.name} has pictures, so pick 1K or 2K")
+    content = []
+    for ref in pictures:
+        if not ref.startswith(("http://", "https://", "oss://", "data:")):
+            mime = mimetypes.guess_type(ref)[0] or "image/png"
+            ref = f"data:{mime};base64,{base64.b64encode(Path(ref).read_bytes()).decode()}"
+        content.append({"image": ref})
+    content.append({"text": prompt})
+    return {"input": {"messages": [{"role": "user", "content": content}]}, "parameters": parameters}
 
 
 # What each HappyHorse model takes, as {media type: (fewest, most)}, and the type a plain picture is.

@@ -1,0 +1,69 @@
+id = "wan2.7-image-pro"
+label = "Wan 2.7 Image Pro"
+category = "IMG"
+platform = "alibaba"
+endpoint = "wan2.7-image-pro"
+description = "Wan 2.7 Image Pro: pictures from words and from up to nine pictures, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "image"
+prompt = "required"
+
+[params.size]
+label = "Size"
+type = "select"
+default = "2K"
+options = [
+  { value = "1K", label = "1K" },
+  { value = "2K", label = "2K" },
+  { value = "4K", label = "4K" },
+]
+note = "Output size. 4K takes words only, no pictures."
+
+[params.n]
+label = "Pictures"
+type = "integer"
+default = 1
+min = 1
+max = 4
+
+[params.thinking_mode]
+label = "Thinking mode"
+type = "boolean"
+default = true
+note = "Let the model reason before drawing."
+
+[params.watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Add a watermark."
+
+[params.seed]
+label = "Seed"
+type = "integer"
+min = 0
+max = 2147483647
+note = "Random when empty."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "eu-central-1"
+options = [
+  { value = "ap-southeast-1", label = "Singapore" },
+  { value = "cn-beijing", label = "China (Beijing)" },
+  { value = "us-east-1", label = "US (Virginia)" },
+  { value = "ap-northeast-1", label = "Japan (Tokyo)" },
+  { value = "eu-central-1", label = "Germany (Frankfurt)" },
+  { value = "cn-hongkong", label = "China (Hong Kong)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

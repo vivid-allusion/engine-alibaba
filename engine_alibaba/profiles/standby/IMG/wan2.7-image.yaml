@@ -1,0 +1,9 @@
+platform: alibaba
+media_type: image
+endpoint: wan2.7-image
+description: Wan 2.7 Image
+parameters:
+  size: "2K"
+  n: 1
+prompt_prefix: ""
+prompt_suffix: ""

@@ -39,6 +39,7 @@ DEFAULT_TASK_TIMEOUT = 3600.0
 SUBMIT_PATH = "api/v1/services/aigc/video-generation/video-synthesis"
 STATUS_PATH = "api/v1/tasks/{id}"
 UPLOAD_PATH = "api/v1/uploads"
+IMAGE_PATH = "api/v1/services/aigc/multimodal-generation/generation"
 
 #: HappyWan answers only on the workspace's own address, in the key's region.
 REGIONS = ("ap-southeast-1", "cn-beijing", "us-east-1", "ap-northeast-1", "eu-central-1", "cn-hongkong")
@@ -137,8 +138,10 @@ class Engine:
                 if not holder[key].startswith(REMOTE_PREFIXES):
                     holder[key] = self._upload(spec.model, holder[key], prefix)
 
-            record = self._dispatch(api_payload, prefix, spec)
-            urls = tasks.output_urls(record)
+            if spec.model.startswith("wan2.7-image"):
+                urls = self._generate_images(api_payload, prefix, spec)
+            else:
+                urls = tasks.output_urls(self._dispatch(api_payload, prefix, spec))
             self._emit(f"{prefix} 📦 Payload: {api_payload}")
             saved = self._save_results(
                 urls, media_type, stem, index, prefix, current, total, rel_dir
@@ -206,6 +209,12 @@ class Engine:
         self._emit(f"{prefix} ⬆️  Uploading {Path(ref).name}...")
         policy = self._make_request(prefix)("GET", UPLOAD_PATH, params={"action": "getPolicy", "model": model})
         return self._client().upload(policy.get("data") or {}, ref)
+
+    def _generate_images(self, payload: dict, prefix: str, spec: EndpointSpec) -> list[str]:
+        """The picture models answer in the same call. A resent call can be billed again."""
+        data = self._make_request(prefix, retries=0)("POST", IMAGE_PATH, {"model": spec.model, **payload})
+        choice = ((data.get("output") or {}).get("choices") or [{}])[0]
+        return [part["image"] for part in (choice.get("message") or {}).get("content") or [] if part.get("image")]
 
     def _dispatch(self, payload: dict, prefix: str, spec: EndpointSpec) -> dict:
         """Submit the task, wait for it, return its finished ``output``."""
