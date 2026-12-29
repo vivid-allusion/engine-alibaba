@@ -69,7 +69,7 @@ def build_input(
         tier = parameters.pop("resolution", "720P")
         parameters["size"] = _PIXVERSE_SIZES[tier][_PIXVERSE_RATIOS.index(ratio)]
 
-    if spec.model.startswith(("wan2.7-image", "qwen-image")):
+    if spec.model.startswith(("wan2.7-image", "qwen-image", "z-image")):
         return _wan_image_body(spec, parameters, prompt, item), warnings
     if spec.model == "vidu/vidu-image_reference2image":
         return _vidu_image_body(spec, parameters, prompt, item), warnings
@@ -105,13 +105,15 @@ def build_input(
 def _wan_image_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
     """The pictures go before the words, as Alibaba reads them; a local file travels inside the request."""
     pictures = item.reference_urls
+    if spec.model.startswith("z-image") and pictures:
+        raise EngineError(f"{spec.model} takes words only, no pictures; {item.path.name} has {len(pictures)}")
     most = 3 if spec.model.startswith("qwen-image") else 9
     if len(pictures) > most:
         raise EngineError(f"{spec.model} takes at most {most} pictures; {item.path.name} has {len(pictures)}")
     if spec.model.startswith("qwen-image"):
         if parameters.get("size") == "auto":
             del parameters["size"]
-    else:
+    elif not spec.model.startswith("z-image"):
         parameters.setdefault("size", "2K")
         if pictures and parameters["size"] == "4K":
             raise EngineError(f"4K is for words only: {item.path.name} has pictures, so pick 1K or 2K")
