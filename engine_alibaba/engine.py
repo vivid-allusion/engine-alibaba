@@ -139,7 +139,7 @@ class Engine:
                 if not holder[key].startswith(REMOTE_PREFIXES):
                     holder[key] = self._upload(spec.model, holder[key], prefix)
 
-            if spec.model.startswith("wan2.7-image"):
+            if spec.model.startswith(("wan2.7-image", "qwen-image")):
                 urls = self._generate_images(api_payload, prefix, spec)
             else:
                 urls = tasks.output_urls(self._dispatch(api_payload, prefix, spec))

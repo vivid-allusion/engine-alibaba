@@ -1,0 +1,77 @@
+id = "qwen-image-2.0-pro"
+label = "Qwen-Image 2.0 Pro"
+category = "IMG"
+platform = "alibaba"
+endpoint = "qwen-image-2.0-pro"
+description = "Qwen-Image 2.0 Pro: pictures from words and from up to three pictures, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "image"
+prompt = "required"
+
+[params.size]
+label = "Size"
+type = "select"
+default = "auto"
+options = [
+  { value = "auto", label = "Auto" },
+  { value = "2048*2048", label = "2048×2048 (1:1)" },
+  { value = "2688*1536", label = "2688×1536 (16:9)" },
+  { value = "1536*2688", label = "1536×2688 (9:16)" },
+  { value = "2368*1728", label = "2368×1728 (4:3)" },
+  { value = "1728*2368", label = "1728×2368 (3:4)" },
+]
+note = "Auto: 2048×2048 for words, the last picture's shape for an edit."
+
+[params.n]
+label = "Pictures"
+type = "integer"
+default = 1
+min = 1
+max = 6
+
+[params.negative_prompt]
+label = "Negative prompt"
+type = "text"
+note = "What the picture should not show."
+
+[params.prompt_extend]
+label = "Prompt extend"
+type = "boolean"
+default = true
+note = "Let Alibaba rewrite the words before drawing."
+
+[params.watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Add a watermark."
+
+[params.seed]
+label = "Seed"
+type = "integer"
+min = 0
+max = 2147483647
+note = "Random when empty."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "eu-central-1"
+options = [
+  { value = "ap-southeast-1", label = "Singapore" },
+  { value = "cn-beijing", label = "China (Beijing)" },
+  { value = "us-east-1", label = "US (Virginia)" },
+  { value = "ap-northeast-1", label = "Japan (Tokyo)" },
+  { value = "eu-central-1", label = "Germany (Frankfurt)" },
+  { value = "cn-hongkong", label = "China (Hong Kong)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."
