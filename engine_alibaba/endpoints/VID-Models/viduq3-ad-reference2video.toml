@@ -1,0 +1,84 @@
+id = "viduq3-ad-reference2video"
+label = "Vidu Q3 Ad Reference to Video"
+category = "VID"
+platform = "alibaba"
+endpoint = "vidu/viduq3-ad_reference2video"
+description = "Vidu Q3 advertising video from one to seven reference pictures through Alibaba Cloud Model Studio (Singapore only)."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "video"
+prompt = "required"
+slots = ["reference_image"]
+media_lists = ["reference_image"]
+duration_param_name = "duration"
+
+[params.resolution]
+label = "Resolution"
+type = "select"
+default = "720P"
+options = [
+  { value = "720P", label = "720P" },
+  { value = "1080P", label = "1080P" },
+]
+note = "Output resolution."
+
+[params.size]
+label = "Size"
+type = "select"
+options = [
+  { value = "1280*720", label = "1280*720 (720P, 16:9)" },
+  { value = "1280*960", label = "1280*960 (720P, 4:3)" },
+  { value = "1280*1280", label = "1280*1280 (720P, 1:1)" },
+  { value = "960*1280", label = "960*1280 (720P, 3:4)" },
+  { value = "720*1280", label = "720*1280 (720P, 9:16)" },
+  { value = "1920*1080", label = "1920*1080 (1080P, 16:9)" },
+  { value = "1920*1440", label = "1920*1440 (1080P, 4:3)" },
+  { value = "1808*1808", label = "1808*1808 (1080P, 1:1)" },
+  { value = "1440*1920", label = "1440*1920 (1080P, 3:4)" },
+  { value = "1080*1920", label = "1080*1920 (1080P, 9:16)" },
+]
+note = "Output size, width*height, of the chosen resolution; 16:9 when empty."
+
+[params.duration]
+label = "Duration"
+type = "integer"
+default = 5
+min = 3
+max = 15
+note = "Seconds."
+
+[params.audio]
+label = "Audio"
+type = "boolean"
+default = false
+note = "Generate sound with the video."
+
+[params.watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Add a watermark."
+
+[params.seed]
+label = "Seed"
+type = "integer"
+min = 0
+max = 2147483647
+note = "Random when empty."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "ap-southeast-1"
+options = [
+  { value = "ap-southeast-1", label = "Singapore" },
+]
+note = "Vidu runs in Singapore only."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

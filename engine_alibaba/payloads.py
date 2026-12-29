@@ -84,6 +84,9 @@ def build_input(
         parameters["ratio"] = "adaptive"
     if task == "edit":
         parameters["duration"] = -1
+    if spec.model.endswith("_reference2video"):
+        # Alibaba requires a duration from these models.
+        parameters.setdefault("duration", 5)
 
     inputs: dict[str, Any] = {}
     if prompt and not spec.prompt_never:
@@ -181,7 +184,22 @@ def _pixverse_media(model: str, item: InputFile) -> list[dict]:
     return [{"type": t, "url": u} for t, u in zip(types, urls)]
 
 
+def _vidu_media(model: str, item: InputFile) -> list[dict]:
+    slots = dict(item.references or {})
+    pictures = [*item.reference_urls, *slots.pop("reference_image", [])]
+    kinds = [mimetypes.guess_type(url.split("?")[0])[0] or "" for url in pictures]
+    if any(slots.values()) or any(kind.startswith("video/") for kind in kinds):
+        raise EngineError(f"{model} takes pictures only: remove the other media from {item.path.name}")
+    most = 1 if model.endswith("_img2video") else 7
+    if not 1 <= len(pictures) <= most:
+        wanted = "1 picture" if most == 1 else f"1 to {most} pictures"
+        raise EngineError(f"{model} takes {wanted}; {item.path.name} has {len(pictures)}")
+    return [{"type": "image", "url": url} for url in pictures]
+
+
 def _media(model: str, item: InputFile) -> list[dict]:
+    if model.startswith("vidu/"):
+        return _vidu_media(model, item)
     if model.startswith("pixverse/"):
         return _pixverse_media(model, item)
     if model.startswith("happyhorse-"):
