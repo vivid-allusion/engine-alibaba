@@ -87,7 +87,33 @@ def build_input(
     return {"input": inputs, "parameters": parameters}, warnings
 
 
+# What each HappyHorse model takes, as {media type: (fewest, most)}, and the type a plain picture is.
+_HAPPYHORSE = {
+    "t2v": ({}, "reference_image"),
+    "i2v": ({"first_frame": (1, 1)}, "first_frame"),
+    "r2v": ({"reference_image": (1, 9)}, "reference_image"),
+    "edit": ({"video": (1, 1), "reference_image": (0, 5)}, "reference_image"),
+}
+
+
+def _happyhorse_media(model: str, item: InputFile) -> list[dict]:
+    limits, plain = _HAPPYHORSE[model.rsplit("-", 1)[1]]
+    media = [{"type": plain, "url": url} for url in item.reference_urls]
+    for slot, urls in (item.references or {}).items():
+        media += [{"type": "video" if slot == "reference_video" else slot, "url": url} for url in urls]
+    kinds = [entry["type"] for entry in media]
+    for kind in sorted(set(kinds) - set(limits)):
+        raise EngineError(f"{model} takes no {kind}: {item.path.name}")
+    for kind, (fewest, most) in limits.items():
+        if not fewest <= kinds.count(kind) <= most:
+            wanted = f"{fewest}" if fewest == most else f"{fewest} to {most}"
+            raise EngineError(f"{model} takes {wanted} {kind}; {item.path.name} has {kinds.count(kind)}")
+    return sorted(media, key=lambda entry: list(limits).index(entry["type"]))
+
+
 def _media(model: str, item: InputFile) -> list[dict]:
+    if model.startswith("happyhorse-"):
+        return _happyhorse_media(model, item)
     if model == "wan2.7-r2v":
         media = [{"type": "reference_image", "url": url} for url in item.reference_urls]
     elif len(item.reference_urls) > 2:

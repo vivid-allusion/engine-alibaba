@@ -1,0 +1,81 @@
+id = "happyhorse-1.0-t2v"
+label = "HappyHorse 1.0 T2V"
+category = "VID"
+platform = "alibaba"
+endpoint = "happyhorse-1.0-t2v"
+description = "HappyHorse 1.0 video from words, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "video"
+prompt = "required"
+duration_param_name = "duration"
+
+[params.resolution]
+label = "Resolution"
+type = "select"
+default = "1080P"
+options = [
+  { value = "480P", label = "480P" },
+  { value = "720P", label = "720P" },
+  { value = "1080P", label = "1080P" },
+]
+note = "Output resolution."
+
+[params.ratio]
+label = "Aspect ratio"
+type = "select"
+default = "16:9"
+options = [
+  { value = "16:9", label = "16:9" },
+  { value = "9:16", label = "9:16" },
+  { value = "1:1", label = "1:1" },
+  { value = "4:3", label = "4:3" },
+  { value = "3:4", label = "3:4" },
+  { value = "4:5", label = "4:5" },
+  { value = "5:4", label = "5:4" },
+  { value = "9:21", label = "9:21" },
+  { value = "21:9", label = "21:9" },
+]
+
+[params.duration]
+label = "Duration"
+type = "integer"
+default = 5
+min = 3
+max = 15
+note = "Seconds."
+
+[params.watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Add a watermark."
+
+[params.seed]
+label = "Seed"
+type = "integer"
+min = 0
+max = 2147483647
+note = "Random when empty."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "eu-central-1"
+options = [
+  { value = "ap-southeast-1", label = "Singapore" },
+  { value = "cn-beijing", label = "China (Beijing)" },
+  { value = "us-east-1", label = "US (Virginia)" },
+  { value = "ap-northeast-1", label = "Japan (Tokyo)" },
+  { value = "eu-central-1", label = "Germany (Frankfurt)" },
+  { value = "cn-hongkong", label = "China (Hong Kong)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

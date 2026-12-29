@@ -37,9 +37,9 @@ class FakeClient:
         return self.files[url]
 
 
-def run(tmp_path, monkeypatch, client, *, refs=(), slots=None, metadata=None, **params):
+def run(tmp_path, monkeypatch, client, *, refs=(), slots=None, metadata=None, endpoint="happywan-prime", **params):
     monkeypatch.setattr(Engine, "_client", lambda self: client)
-    profile = {"endpoint": "happywan-prime", "poll_interval": 0,
+    profile = {"endpoint": endpoint, "poll_interval": 0,
                "parameters": {"workspace_id": "ws-1", **params}}
     item = InputFile(path=tmp_path / "shot.md", prompt="a lantern", reference_urls=list(refs),
                      references=slots or {}, metadata=metadata or {})
@@ -95,3 +95,35 @@ def test_no_workspace_id_stops_the_run(tmp_path, monkeypatch):
 
 def test_each_model_has_a_standby_profile():
     assert [path.stem for path in list_standby_profiles("VID")] == ["happywan-prime", "happywan"]
+
+
+@pytest.mark.parametrize("model, kw, media", [
+    ("happyhorse-1.1-i2v", {"refs": ["https://a.invalid/1.png"]}, [{"type": "first_frame", "url": "https://a.invalid/1.png"}]),
+    ("happyhorse-1.0-r2v", {"refs": ["https://a.invalid/1.png", "https://a.invalid/2.png"]},
+     [{"type": "reference_image", "url": f"https://a.invalid/{n}.png"} for n in (1, 2)]),
+    ("happyhorse-1.0-video-edit", {"slots": {"reference_image": ["https://a.invalid/1.png"], "reference_video": ["https://a.invalid/v.mp4"]}},
+     [{"type": "video", "url": "https://a.invalid/v.mp4"}, {"type": "reference_image", "url": "https://a.invalid/1.png"}]),
+])
+def test_happyhorse_media_goes_in_the_pages_order(tmp_path, monkeypatch, model, kw, media):
+    client = FakeClient()
+    results = run(tmp_path, monkeypatch, client, endpoint=model, **kw)
+    assert [r.status for r in results] == ["ok"]
+    assert client.submits[0][0]["input"]["media"] == media
+
+
+@pytest.mark.parametrize("model, kw, words", [
+    ("happyhorse-1.1-t2v", {"refs": ["https://a.invalid/1.png"]}, "takes no reference_image"),
+    ("happyhorse-1.1-i2v", {}, "takes 1 first_frame; shot.md has 0"),
+    ("happyhorse-1.1-i2v", {"refs": ["https://a.invalid/1.png"] * 2}, "takes 1 first_frame; shot.md has 2"),
+    ("happyhorse-1.1-r2v", {}, "takes 1 to 9 reference_image; shot.md has 0"),
+    ("happyhorse-1.1-r2v", {"refs": ["https://a.invalid/1.png"] * 10}, "takes 1 to 9 reference_image; shot.md has 10"),
+    ("happyhorse-1.0-video-edit", {"slots": {"reference_image": ["https://a.invalid/1.png"]}}, "takes 1 video; shot.md has 0"),
+    ("happyhorse-1.0-video-edit",
+     {"slots": {"reference_video": ["https://a.invalid/v.mp4"], "reference_image": ["https://a.invalid/1.png"] * 6}},
+     "takes 0 to 5 reference_image; shot.md has 6"),
+])
+def test_happyhorse_wrong_media_counts_stop_before_sending(tmp_path, monkeypatch, model, kw, words):
+    client = FakeClient()
+    results = run(tmp_path, monkeypatch, client, endpoint=model, **kw)
+    assert words in results[0].error_msg
+    assert client.submits == []
