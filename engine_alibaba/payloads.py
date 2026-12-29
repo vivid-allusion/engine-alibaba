@@ -11,7 +11,8 @@ The rules, all of them learned from a provider rejecting a payload:
   empty ``negative_prompt`` is a different request from no negative prompt;
 * media goes to ``input.media`` as ``{type, url}``: the plain pictures are the
   first and last frame, a named slot is its own type; a third plain picture
-  refuses loudly rather than being dropped.
+  refuses loudly rather than being dropped. The Wan 2.7 models name and order
+  their media their own way.
 """
 
 from __future__ import annotations
@@ -61,7 +62,7 @@ def build_input(
         parameters[key] = encode_param(key, value, spec)
     _add_duration(parameters, profile, spec, item, warnings)
 
-    media = _media(item)
+    media = _media(spec.model, item)
     task = parameters.get("reference_task_type")
     if task == "extend" and {entry["type"] for entry in media} != {"reference_video"}:
         raise EngineError(
@@ -75,22 +76,46 @@ def build_input(
     inputs: dict[str, Any] = {}
     if prompt and not spec.prompt_never:
         inputs[PROMPT_KEY] = prompt
+    if media and spec.model == "wan2.7-t2v":
+        inputs["audio_url"] = media.pop()["url"]
     if media:
         inputs["media"] = media
     if not inputs:
         raise EngineError(f"{spec.model} needs a prompt or media, and {item.path.name} has neither")
+    if "negative_prompt" in parameters:
+        inputs["negative_prompt"] = parameters.pop("negative_prompt")
     return {"input": inputs, "parameters": parameters}, warnings
 
 
-def _media(item: InputFile) -> list[dict]:
-    if len(item.reference_urls) > 2:
+def _media(model: str, item: InputFile) -> list[dict]:
+    if model == "wan2.7-r2v":
+        media = [{"type": "reference_image", "url": url} for url in item.reference_urls]
+    elif len(item.reference_urls) > 2:
         raise EngineError(
             f"{item.path.name} has {len(item.reference_urls)} plain pictures; they are the first and "
             f"last frame, so at most 2 — name the others reference_image"
         )
-    media = [{"type": kind, "url": url} for kind, url in zip(("first_frame", "last_frame"), item.reference_urls)]
+    else:
+        media = [{"type": kind, "url": url} for kind, url in zip(("first_frame", "last_frame"), item.reference_urls)]
     for slot, urls in (item.references or {}).items():
         media += [{"type": slot, "url": url} for url in urls]
+
+    if model == "wan2.7-t2v" and [entry["type"] for entry in media] not in ([], ["reference_audio"]):
+        raise EngineError(f"{model} takes at most one reference_audio and no other media: {item.path.name}")
+    if model == "wan2.7-i2v-2026-04-25":
+        renamed = {"reference_video": "first_clip", "reference_audio": "driving_audio"}
+        media = [{**entry, "type": renamed.get(entry["type"], entry["type"])} for entry in media]
+        kinds = [entry["type"] for entry in media]
+        if not {"first_frame", "last_frame", "first_clip"} & set(kinds):
+            raise EngineError(f"{model} needs a picture or a video, and {item.path.name} has neither")
+        if kinds.count("first_clip") > 1:
+            raise EngineError(f"{model} continues one video, and {item.path.name} has more")
+    if model == "wan2.7-r2v":
+        order = {"first_frame": 0, "reference_image": 1, "reference_video": 2}
+        media.sort(key=lambda entry: order.get(entry["type"], len(order)))
+        count = sum(entry["type"] in ("reference_image", "reference_video") for entry in media)
+        if not 1 <= count <= 5:
+            raise EngineError(f"{model} takes 1 to 5 reference pictures and videos; {item.path.name} has {count}")
     return media
 
 

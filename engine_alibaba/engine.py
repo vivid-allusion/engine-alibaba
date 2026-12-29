@@ -133,9 +133,9 @@ class Engine:
             for warning in warnings:
                 self._emit(f"{prefix} ⚠️  {warning}", level="warning")
 
-            for entry in api_payload["input"].get("media", []):
-                if not entry["url"].startswith(REMOTE_PREFIXES):
-                    entry["url"] = self._upload(spec.model, entry["url"], prefix)
+            for holder, key in _addresses(api_payload["input"]):
+                if not holder[key].startswith(REMOTE_PREFIXES):
+                    holder[key] = self._upload(spec.model, holder[key], prefix)
 
             record = self._dispatch(api_payload, prefix, spec)
             urls = tasks.output_urls(record)
@@ -210,7 +210,7 @@ class Engine:
     def _dispatch(self, payload: dict, prefix: str, spec: EndpointSpec) -> dict:
         """Submit the task, wait for it, return its finished ``output``."""
         headers = {"X-DashScope-Async": "enable"}
-        if any(entry["url"].startswith("oss://") for entry in payload["input"].get("media", [])):
+        if any(holder[key].startswith("oss://") for holder, key in _addresses(payload["input"])):
             headers["X-DashScope-OssResourceResolve"] = "enable"
         # A resent submit can be a second take, billed again.
         job = tasks.submit(self._make_request(prefix, retries=0), SUBMIT_PATH, {"model": spec.model, **payload},
@@ -399,6 +399,12 @@ class Engine:
                     api_payload=api_payload,
                 )
             )
+
+
+def _addresses(inputs: dict) -> list[tuple[dict, str]]:
+    """Where the request input names a file."""
+    found = [(entry, "url") for entry in inputs.get("media", [])]
+    return found + [(inputs, "audio_url")] if "audio_url" in inputs else found
 
 
 def _positive_float(value: Any, default: float) -> float:

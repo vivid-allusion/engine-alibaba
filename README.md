@@ -1,8 +1,9 @@
 # engine-alibaba
 
 Engine for **Alibaba Cloud Model Studio** (https://www.alibabacloud.com/help/en/model-studio/), one key,
-`ALIBABA_API_KEY`. So far it carries two video models, HappyWan and HappyWan Prime: from words, a first
-and/or last frame, references, video editing and video extension.
+`ALIBABA_API_KEY`. So far it carries video models only: HappyWan and HappyWan Prime (from words, a first
+and/or last frame, references, video editing and video extension) and Wan 2.7 (from words, from frames or a
+clip, from references).
 
 ## The interface
 
@@ -24,7 +25,7 @@ export ALIBABA_API_KEY=...
 pip install -r requirements.txt
 ```
 
-HappyWan answers only on your workspace's own address,
+The models answer only on your workspace's own address,
 `https://{workspace_id}.{region}.maas.aliyuncs.com`. Set the profile's `workspace_id` and `region`
 settings, or `ALIBABA_WORKSPACE_ID` and `ALIBABA_REGION`. The region is the one your key and workspace
 belong to (default `eu-central-1`). A profile `base_url` replaces the address.
@@ -34,6 +35,9 @@ belong to (default `eu-central-1`). A profile `base_url` replaces the address.
 Plain pictures are the first frame and, if there is a second, the last frame. The named slots are
 `first_frame`, `last_frame`, `reference_image`, `reference_video` and `reference_audio`. A web address is
 sent as it is; a local file is first uploaded to Model Studio's temporary storage.
+
+Wan 2.7 differs: image to video sends `reference_video` as the clip to continue and `reference_audio` as the
+driving sound; reference to video takes plain pictures as reference images.
 
 ## Tests
 
