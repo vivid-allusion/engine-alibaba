@@ -1,0 +1,57 @@
+id = "kling-v4-long-image-generation"
+label = "Kling v4 Long Image"
+category = "IMG"
+platform = "alibaba"
+endpoint = "kling/kling-v4-long-image-generation"
+description = "One long web page or shop page picture from words and pictures, through Alibaba Cloud Model Studio (Beijing only)."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "image"
+prompt = "required"
+
+[params.skill]
+label = "Page"
+type = "select"
+default = "webpage"
+options = [
+  { value = "webpage", label = "Web page" },
+  { value = "ecommerce", label = "Shop page" },
+]
+note = "A web page takes up to two pictures: the first sets the style, the second is the subject. A shop page needs one to three pictures of the product."
+
+[params.length]
+label = "Length"
+type = "select"
+default = "medium"
+options = [
+  { value = "short", label = "Short" },
+  { value = "medium", label = "Medium" },
+  { value = "long", label = "Long" },
+]
+note = "Shop page only: about 2-5, 6-10 or 11-18 sections."
+
+[params.resolution]
+label = "Resolution"
+type = "select"
+default = "1k"
+options = [
+  { value = "1k", label = "1K" },
+  { value = "2k", label = "2K" },
+]
+
+[params.region]
+label = "Region"
+type = "select"
+default = "cn-beijing"
+options = [
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "Kling long pictures run in Beijing only."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

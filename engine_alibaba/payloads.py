@@ -73,6 +73,8 @@ def build_input(
         return _wan_image_body(spec, parameters, prompt, item), warnings
     if spec.model == "vidu/vidu-image_reference2image":
         return _vidu_image_body(spec, parameters, prompt, item), warnings
+    if spec.model == "kling/kling-v4-long-image-generation":
+        return _kling_long_body(spec, parameters, prompt, item), warnings
 
     media = _media(spec.model, item)
     task = parameters.get("reference_task_type")
@@ -134,6 +136,21 @@ def _vidu_image_body(spec: EndpointSpec, parameters: dict, prompt: str, item: In
     # The task fails without n, and 1 is the only value it takes.
     parameters["n"] = 1
     content = [{"text": prompt}, *({"image": ref} for ref in pictures)]
+    return {"input": {"messages": [{"role": "user", "content": content}]}, "parameters": parameters}
+
+
+def _kling_long_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
+    pictures = item.reference_urls
+    if parameters.setdefault("skill", "webpage") == "ecommerce":
+        if not 1 <= len(pictures) <= 3:
+            raise EngineError(f"{spec.model} takes 1 to 3 pictures for a shop page; {item.path.name} has {len(pictures)}")
+        images = [{"image": ref} for ref in pictures]
+    else:
+        if len(pictures) > 2:
+            raise EngineError(f"{spec.model} takes at most 2 pictures for a web page; {item.path.name} has {len(pictures)}")
+        images = [{"image": ref, "image_type": kind} for ref, kind in zip(pictures, ("style", "subject"))]
+        parameters.pop("length", None)
+    content = [{"text": prompt}, *images]
     return {"input": {"messages": [{"role": "user", "content": content}]}, "parameters": parameters}
 
 
