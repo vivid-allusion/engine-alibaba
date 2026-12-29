@@ -1,0 +1,72 @@
+id = "kling-v3-omni-image-generation"
+label = "Kling v3 Omni Image"
+category = "IMG"
+platform = "alibaba"
+endpoint = "kling/kling-v3-omni-image-generation"
+description = "Kling v3 Omni pictures or a storyboard series from words and pictures, through Alibaba Cloud Model Studio (Beijing only)."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "image"
+prompt = "required"
+
+[params.n]
+label = "Pictures"
+type = "integer"
+default = 1
+min = 1
+max = 9
+note = "Single pictures only; a series takes Series amount."
+
+[params.aspect_ratio]
+label = "Aspect ratio"
+type = "select"
+default = "16:9"
+options = [
+  { value = "16:9", label = "16:9" },
+  { value = "9:16", label = "9:16" },
+  { value = "1:1", label = "1:1" },
+]
+
+[params.resolution]
+label = "Resolution"
+type = "select"
+default = "1k"
+options = [
+  { value = "1k", label = "1K" },
+  { value = "2k", label = "2K" },
+  { value = "4k", label = "4K" },
+]
+
+[params.result_type]
+label = "Result"
+type = "select"
+default = "single"
+options = [
+  { value = "single", label = "Single pictures" },
+  { value = "series", label = "Series" },
+]
+
+[params.series_amount]
+label = "Series amount"
+type = "integer"
+default = 4
+min = 2
+max = 9
+note = "Series only."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "cn-beijing"
+options = [
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "Kling pictures run in Beijing only."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

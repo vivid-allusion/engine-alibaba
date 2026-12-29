@@ -75,6 +75,12 @@ def build_input(
         return _vidu_image_body(spec, parameters, prompt, item), warnings
     if spec.model == "kling/kling-v4-long-image-generation":
         return _kling_long_body(spec, parameters, prompt, item), warnings
+    if spec.model in ("kling/kling-v4-image-generation", "kling/kling-v3-image-generation",
+                      "kling/kling-v3-omni-image-generation"):
+        if spec.model == "kling/kling-v3-image-generation" and len(item.reference_urls) > 1:
+            raise EngineError(f"{spec.model} takes at most 1 picture; {item.path.name} has {len(item.reference_urls)}")
+        content = [{"text": prompt}, *({"image": ref} for ref in item.reference_urls)]
+        return {"input": {"messages": [{"role": "user", "content": content}]}, "parameters": parameters}, warnings
 
     media = _media(spec.model, item)
     task = parameters.get("reference_task_type")
