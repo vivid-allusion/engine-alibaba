@@ -1,0 +1,101 @@
+id = "qwen3-tts-flash"
+label = "Qwen3-TTS Flash"
+category = "AUD"
+platform = "alibaba"
+endpoint = "qwen3-tts-flash"
+description = "Qwen3-TTS Flash: speech from words, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "audio"
+prompt = "required"
+
+[params.voice]
+label = "Voice"
+type = "select"
+default = "Cherry"
+options = [
+  { value = "Cherry", label = "Cherry" },
+  { value = "Serena", label = "Serena" },
+  { value = "Ethan", label = "Ethan" },
+  { value = "Chelsie", label = "Chelsie" },
+  { value = "Momo", label = "Momo" },
+  { value = "Vivian", label = "Vivian" },
+  { value = "Moon", label = "Moon" },
+  { value = "Maia", label = "Maia" },
+  { value = "Kai", label = "Kai" },
+  { value = "Nofish", label = "Nofish" },
+  { value = "Bella", label = "Bella" },
+  { value = "Jennifer", label = "Jennifer" },
+  { value = "Ryan", label = "Ryan" },
+  { value = "Katerina", label = "Katerina" },
+  { value = "Aiden", label = "Aiden" },
+  { value = "Eldric Sage", label = "Eldric Sage" },
+  { value = "Mia", label = "Mia" },
+  { value = "Mochi", label = "Mochi" },
+  { value = "Bellona", label = "Bellona" },
+  { value = "Vincent", label = "Vincent" },
+  { value = "Bunny", label = "Bunny" },
+  { value = "Neil", label = "Neil" },
+  { value = "Elias", label = "Elias" },
+  { value = "Arthur", label = "Arthur" },
+  { value = "Nini", label = "Nini" },
+  { value = "Seren", label = "Seren" },
+  { value = "Pip", label = "Pip" },
+  { value = "Stella", label = "Stella" },
+  { value = "Bodega", label = "Bodega" },
+  { value = "Sonrisa", label = "Sonrisa" },
+  { value = "Alek", label = "Alek" },
+  { value = "Dolce", label = "Dolce" },
+  { value = "Sohee", label = "Sohee" },
+  { value = "Ono Anna", label = "Ono Anna" },
+  { value = "Lenn", label = "Lenn" },
+  { value = "Emilien", label = "Emilien" },
+  { value = "Andre", label = "Andre" },
+  { value = "Radio Gol", label = "Radio Gol" },
+  { value = "Jada", label = "Jada" },
+  { value = "Dylan", label = "Dylan" },
+  { value = "Li", label = "Li" },
+  { value = "Marcus", label = "Marcus" },
+  { value = "Roy", label = "Roy" },
+  { value = "Peter", label = "Peter" },
+  { value = "Sunny", label = "Sunny" },
+  { value = "Eric", label = "Eric" },
+  { value = "Rocky", label = "Rocky" },
+  { value = "Kiki", label = "Kiki" },
+]
+
+[params.language_type]
+label = "Language"
+type = "select"
+default = "Auto"
+options = [
+  { value = "Auto", label = "Auto" },
+  { value = "Chinese", label = "Chinese" },
+  { value = "English", label = "English" },
+  { value = "German", label = "German" },
+  { value = "Italian", label = "Italian" },
+  { value = "Portuguese", label = "Portuguese" },
+  { value = "Spanish", label = "Spanish" },
+  { value = "Japanese", label = "Japanese" },
+  { value = "Korean", label = "Korean" },
+  { value = "French", label = "French" },
+  { value = "Russian", label = "Russian" },
+]
+
+[params.region]
+label = "Region"
+type = "select"
+default = "ap-southeast-1"
+options = [
+  { value = "ap-southeast-1", label = "Singapore" },
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

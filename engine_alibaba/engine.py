@@ -221,7 +221,8 @@ class Engine:
 
     def _synthesize(self, payload: dict, prefix: str, spec: EndpointSpec) -> list[str]:
         """Speech answers in the same call, as a link to the sound. A resent call can be billed again."""
-        data = self._make_request(prefix, retries=0)("POST", SPEECH_PATH, {"model": spec.model, **payload})
+        path = IMAGE_PATH if spec.model == "qwen3-tts-flash" else SPEECH_PATH  # Qwen3-TTS has its own address
+        data = self._make_request(prefix, retries=0)("POST", path, {"model": spec.model, **payload})
         url = ((data.get("output") or {}).get("audio") or {}).get("url")
         return [url] if url else []
 

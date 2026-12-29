@@ -72,6 +72,8 @@ def build_input(
     if spec.category == "AUD":
         if not parameters.get("voice"):
             raise EngineError(f"{spec.model} needs a voice: set the voice setting to a voice ID")
+        if spec.model == "qwen3-tts-flash" and len(prompt) > 600:
+            raise EngineError(f"{spec.model} takes at most 600 characters; {item.path.name} has {len(prompt)}")
         if "sample_rate" in parameters:
             parameters["sample_rate"] = _to_int(parameters["sample_rate"])
         return {"input": {"text": prompt, **parameters}}, warnings
