@@ -123,7 +123,7 @@ def _wan_image_body(spec: EndpointSpec, parameters: dict, prompt: str, item: Inp
     pictures = item.reference_urls
     if spec.model.startswith("z-image") and pictures:
         raise EngineError(f"{spec.model} takes words only, no pictures; {item.path.name} has {len(pictures)}")
-    most = 3 if spec.model.startswith("qwen-image") else 9
+    most = spec.max_images
     if len(pictures) > most:
         raise EngineError(f"{spec.model} takes at most {most} pictures; {item.path.name} has {len(pictures)}")
     if spec.model.startswith("qwen-image"):

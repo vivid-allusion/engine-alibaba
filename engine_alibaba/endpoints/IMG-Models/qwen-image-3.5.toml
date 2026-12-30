@@ -1,0 +1,101 @@
+id = "qwen-image-3.5"
+label = "Qwen-Image 3.5"
+category = "IMG"
+platform = "alibaba"
+endpoint = "qwen-image-3.5"
+description = "Qwen-Image 3.5: pictures from words and from up to 10 pictures, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "image"
+prompt = "required"
+max_images = 10
+
+[params.size]
+label = "Size"
+type = "select"
+default = "auto"
+options = [
+  { value = "auto", label = "Auto" },
+  { value = "2048*2048", label = "2048×2048 (1:1)" },
+  { value = "2688*1536", label = "2688×1536 (16:9)" },
+  { value = "1536*2688", label = "1536×2688 (9:16)" },
+  { value = "2368*1728", label = "2368×1728 (4:3)" },
+  { value = "1728*2368", label = "1728×2368 (3:4)" },
+]
+note = "Auto: 2048×2048 for words, the last picture's shape for an edit."
+
+[params.n]
+label = "Pictures"
+type = "integer"
+default = 1
+min = 1
+max = 6
+
+[params.prompt_extend]
+label = "Prompt extend"
+type = "boolean"
+default = true
+note = "Let Alibaba rewrite the words before drawing."
+
+[params.prompt_extend_mode]
+label = "Prompt extend mode"
+type = "select"
+default = "agent"
+options = [
+  { value = "direct", label = "Direct" },
+  { value = "agent", label = "Agent" },
+]
+note = "How the words are rewritten. Agent edits only on Qwen-Image 3.5; the others use it for words only."
+
+[params.enable_thinking]
+label = "Thinking"
+type = "boolean"
+default = true
+note = "Let the rewrite think first: better pictures, slower."
+
+[params.watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Add a watermark."
+
+[params.force_rgba]
+label = "Transparent background"
+type = "boolean"
+default = false
+note = "Output with an alpha channel. Not with consistent edit."
+
+[params.consistent_edit]
+label = "Consistent edit"
+type = "boolean"
+default = false
+note = "Keep what you did not ask to change, for edits. Not with transparent background."
+
+[params.seed]
+label = "Seed"
+type = "integer"
+min = 0
+max = 2147483647
+note = "Random when empty."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "eu-central-1"
+options = [
+  { value = "ap-southeast-1", label = "Singapore" },
+  { value = "cn-beijing", label = "China (Beijing)" },
+  { value = "us-east-1", label = "US (Virginia)" },
+  { value = "ap-northeast-1", label = "Japan (Tokyo)" },
+  { value = "eu-central-1", label = "Germany (Frankfurt)" },
+  { value = "cn-hongkong", label = "China (Hong Kong)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

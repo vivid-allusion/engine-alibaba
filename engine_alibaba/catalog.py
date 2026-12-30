@@ -94,6 +94,7 @@ class EndpointSpec:
     media_lists: tuple[str, ...] = ()
     duration_param_name: str = "duration_seconds"
     prompt_mode: str = "required"
+    max_images: int = 9
     known: bool = True
     params: dict = field(default_factory=dict)
     status: str = "experimental"
@@ -250,5 +251,6 @@ def _read_spec(path: Path, category: str) -> EndpointSpec | None:
         media_lists=tuple(str(s) for s in general.get("media_lists") or ()),
         duration_param_name=str(general.get("duration_param_name") or "duration_seconds"),
         prompt_mode=str(general.get("prompt") or "required"),
+        max_images=int(general.get("max_images") or 9),
         params=params,
     )
