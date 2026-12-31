@@ -88,6 +88,7 @@ PIXVERSE_ZH = {  # text-, image-, keyframe- or reference-to-video model on the C
     "pixverse-v5.6-t2v": ("PixVerse v5.6", None, 2048, ("360P", "540P", "720P", "1080P")),
     "pixverse-v5.6-it2v": ("PixVerse v5.6", None, 2048, ("360P", "540P", "720P", "1080P")),
     "pixverse-v5.6-kf2v": ("PixVerse v5.6", None, 2048, ("360P", "540P", "720P", "1080P")),
+    "pixverse-v5.6-r2v": ("PixVerse v5.6", None, 2048, ("360P", "540P", "720P", "1080P")),
     "pixverse-c1-kf2v": ("PixVerse C1", 1, 5000, ("360P", "540P", "720P", "1080P")),
 }
 WAN3 = {"wan3.0-video": "Wan 3.0 Video", "wan3.0-video-prime": "Wan 3.0 Video Prime"}  # model: label of a new file

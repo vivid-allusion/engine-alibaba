@@ -84,12 +84,12 @@ def build_input(
         parameters["duration"] = _to_int(parameters.get("duration", 5))
         if spec.model == "pixverse/pixverse-v6-r2v-omni" and (item.references or {}).get("reference_video"):
             parameters["duration"] = 0  # Alibaba takes only 0 here: the video lasts as long as the longest clip
-    elif spec.model in ("pixverse/pixverse-v5.6-t2v", "pixverse/pixverse-v5.6-it2v", "pixverse/pixverse-v5.6-kf2v"):
+    elif spec.model in ("pixverse/pixverse-v5.6-t2v", "pixverse/pixverse-v5.6-it2v", "pixverse/pixverse-v5.6-kf2v", "pixverse/pixverse-v5.6-r2v"):
         tier = parameters.get("resolution", "720P")
-        if spec.model == "pixverse/pixverse-v5.6-t2v":
+        if spec.model in ("pixverse/pixverse-v5.6-t2v", "pixverse/pixverse-v5.6-r2v"):
             ratio = parameters.pop("ratio", "16:9")
             parameters.pop("resolution", None)
-            parameters["size"] = _PIXVERSE_V56_SIZES[tier][_PIXVERSE_RATIOS.index(ratio)]
+            parameters["size"] = (_PIXVERSE_V56_R2V_SIZES if spec.model.endswith("r2v") else _PIXVERSE_V56_SIZES)[tier][_PIXVERSE_RATIOS.index(ratio)]
         parameters["duration"] = _to_int(parameters.get("duration", 5))
         if tier == "1080P" and parameters["duration"] == 10:
             raise EngineError(f"{spec.model} makes 1080P videos of 5 or 8 seconds, not 10: {item.path.name}")
@@ -442,6 +442,11 @@ _PIXVERSE_V56_SIZES = {
     "720P": ["1280*720", "1280*960", "1280*1280", "960*1280", "720*1280"],
     "1080P": ["1920*1080", "1920*1440", "1808*1808", "1440*1920", "1080*1920"],
 }
+_PIXVERSE_V56_R2V_SIZES = {
+    **_PIXVERSE_V56_SIZES,
+    "720P": ["1280*720", "1108*830", "960*960", "830*1108", "720*1280"],
+    "1080P": ["1920*1080", "1662*1246", "1440*1440", "1246*1662", "1080*1920"],
+}
 
 
 _WAN26_RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4"]
@@ -471,7 +476,8 @@ def _pixverse_media(model: str, item: InputFile) -> list[dict]:
     if kind == "r2v":
         urls = (item.references or {}).get("reference_image", [])
         types = ["image_url"] * len(urls)
-        wanted, ok = "1 to 7", 1 <= len(urls) <= 7
+        low = 2 if model.endswith("v5.6-r2v") else 1
+        wanted, ok = f"{low} to 7", low <= len(urls) <= 7
     else:
         urls = item.reference_urls
         types = {"t2v": [], "it2v": ["image_url"], "kf2v": ["first_frame", "last_frame"]}[kind]
