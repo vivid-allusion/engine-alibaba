@@ -74,6 +74,7 @@ PIXVERSE_ZH = {  # text-, image-, keyframe- or reference-to-video model on the C
     "pixverse-v7-t2v": ("PixVerse v7", 3, 20000, ("480P", "720P", "1080P", "2K")),
     "pixverse-v7-it2v": ("PixVerse v7", 3, 20000, ("480P", "720P", "1080P", "2K")),
     "pixverse-v7-r2v": ("PixVerse v7", 3, 20000, ("480P", "720P", "1080P", "2K")),
+    "pixverse-c1-r2v": ("PixVerse C1", 1, 5000, ("360P", "540P", "720P", "1080P")),
     "pixverse-v6-max-t2v": ("PixVerse v6 Max", 1, 5000, ("360P", "540P", "720P", "1080P")),
     "pixverse-v5.6-t2v": ("PixVerse v5.6", None, 2048, ("360P", "540P", "720P", "1080P")),
     "pixverse-v5.6-kf2v": ("PixVerse v5.6", None, 2048, ("360P", "540P", "720P", "1080P")),
@@ -601,7 +602,7 @@ def render_pixverse_zh(model, regions, top, label, description):
     ratios = ["16:9", "4:3", "1:1", "3:4", "9:16", "3:2", "2:3", "21:9"]
     kind = model.rsplit("-", 1)[1]
     lines = PIXVERSE[kind][1]
-    if kind == "r2v":
+    if model == "pixverse-v7-r2v":
         ratios = ["auto", *ratios]
         duration = select("duration", "Duration", "5", [("auto", "auto"), *((n, n) for n in range(low, top + 1))], "Seconds.")
         slots = '["reference_image", "reference_video", "reference_audio"]'
@@ -613,7 +614,7 @@ def render_pixverse_zh(model, regions, top, label, description):
         duration = f'[params.duration]\nlabel = "Duration"\ntype = "integer"\ndefault = 5\nmin = {low}\nmax = {top}\nnote = "Seconds."\n'
     what, source = {"t2v": ("Text to Video", "words"), "it2v": ("Image to Video", "one picture"),
                     "kf2v": ("Keyframe to Video", "a first and a last frame"),
-                    "r2v": ("Reference to Video", "reference pictures, videos and sounds")}[kind]
+                    "r2v": ("Reference to Video", "reference pictures, videos and sounds" if model == "pixverse-v7-r2v" else "reference pictures")}[kind]
     parts = [header(model, label or f"{name} {what}",
                     description or f"{name} video from {source} through Alibaba Cloud Model Studio (Beijing only).", f"pixverse/{model}")
              .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')

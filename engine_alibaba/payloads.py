@@ -67,7 +67,7 @@ def build_input(
             continue
         parameters[key] = encode_param(key, value, spec)
     _add_duration(parameters, profile, spec, item, warnings)
-    if spec.model in ("pixverse/pixverse-v6-t2v", "pixverse/pixverse-v6-r2v"):
+    if spec.model in ("pixverse/pixverse-v6-t2v", "pixverse/pixverse-v6-r2v", "pixverse/pixverse-c1-r2v"):
         ratio = parameters.pop("ratio", "16:9")
         tier = parameters.pop("resolution", "720P")
         parameters["size"] = _PIXVERSE_SIZES[tier][_PIXVERSE_RATIOS.index(ratio)]
