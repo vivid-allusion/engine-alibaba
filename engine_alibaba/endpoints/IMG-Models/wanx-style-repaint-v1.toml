@@ -1,0 +1,60 @@
+id = "wanx-style-repaint-v1"
+label = "Wan Portrait Style Repaint"
+category = "IMG"
+platform = "alibaba"
+endpoint = "wanx-style-repaint-v1"
+description = "Wan Portrait Style Repaint: a portrait redrawn in a preset style or in the style of a second picture, through Alibaba Cloud Model Studio (Beijing only)."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "image"
+prompt = "none"
+max_images = 2
+
+[params.style_index]
+label = "Style"
+type = "select"
+default = 3
+options = [
+  { value = -1, label = "My own style picture" },
+  { value = 0, label = "Retro comic" },
+  { value = 1, label = "3D fairy tale" },
+  { value = 2, label = "Anime" },
+  { value = 3, label = "Fresh and light" },
+  { value = 4, label = "Future tech" },
+  { value = 5, label = "Classical Chinese painting" },
+  { value = 6, label = "Battle-hardened general" },
+  { value = 7, label = "Colorful cartoon" },
+  { value = 8, label = "Elegant Chinese style" },
+  { value = 9, label = "Welcoming the New Year" },
+  { value = 14, label = "Chinese fine-brush painting" },
+  { value = 15, label = "New Year greetings" },
+  { value = 30, label = "Fairy-tale world" },
+  { value = 31, label = "Clay world" },
+  { value = 32, label = "Pixel world" },
+  { value = 33, label = "Adventure world" },
+  { value = 34, label = "Japanese anime world" },
+  { value = 35, label = "3D world" },
+  { value = 36, label = "Anime world" },
+  { value = 37, label = "Hand-drawn world" },
+  { value = 38, label = "Crayon world" },
+  { value = 39, label = "Fridge magnet world" },
+  { value = 40, label = "Pin badge world" },
+]
+note = "The first picture is the portrait. My own style picture takes a second one."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "cn-beijing"
+options = [
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

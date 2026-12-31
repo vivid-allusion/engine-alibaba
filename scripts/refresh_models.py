@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Vidu reference-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video, Wan 2.6 reference-to-video, Wan 2.5 text-to-video, Wan 2.5 image-to-video, Wan 2.2 speech-to-video, Wan 2.2 Animate Move and Mix, VideoRetalk, Wan 3.0 video and CosyVoice v3.5 and v3 speech TOMLs from Alibaba's lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, portrait-style-repaint, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Vidu reference-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video, Wan 2.6 reference-to-video, Wan 2.5 text-to-video, Wan 2.5 image-to-video, Wan 2.2 speech-to-video, Wan 2.2 Animate Move and Mix, VideoRetalk, Wan 3.0 video and CosyVoice v3.5 and v3 speech TOMLs from Alibaba's lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -109,6 +109,13 @@ WAN25_T2V = {"wan2.5-t2v-preview": "Wan 2.5 Text to Video Preview"}
 COSYVOICE = ("cosyvoice-v3.5-plus", "cosyvoice-v3.5-flash", "cosyvoice-v3-plus", "cosyvoice-v3-flash")
 ANIMATE = {"wan2.2-animate-move": "Wan 2.2 Animate Move", "wan2.2-animate-mix": "Wan 2.2 Animate Mix"}
 WAN26_RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4"]
+REPAINT_LABELS = {  # style_index: the reference's Chinese name in English
+    -1: "My own style picture", 0: "Retro comic", 1: "3D fairy tale", 2: "Anime", 3: "Fresh and light", 4: "Future tech",
+    5: "Classical Chinese painting", 6: "Battle-hardened general", 7: "Colorful cartoon", 8: "Elegant Chinese style",
+    9: "Welcoming the New Year", 14: "Chinese fine-brush painting", 15: "New Year greetings", 30: "Fairy-tale world",
+    31: "Clay world", 32: "Pixel world", 33: "Adventure world", 34: "Japanese anime world", 35: "3D world",
+    36: "Anime world", 37: "Hand-drawn world", 38: "Crayon world", 39: "Fridge magnet world", 40: "Pin badge world",
+}
 LONG_LABELS = {"webpage": "Web page", "ecommerce": "Shop page", "short": "Short", "medium": "Medium", "long": "Long"}
 
 
@@ -638,6 +645,17 @@ def read_vidu_startend(docs):
         vidu[model] = (regions_of(docs, model, slug, zh=True), re.findall(r"- (\w+)", res), res_default, duration,
                        name in re.findall(r"[\w./\-]+", audio))
     return vidu
+
+
+def read_repaint(docs):
+    if not re.search(r"\[wanx-style-repaint-v1\]\(", fetch(docs, "model-list-image-generation", zh=True)):
+        return ()
+    ref = fetch(docs, "portrait-style-redraw-api-reference", zh=True)
+    section = find(r"(?s)<strong>style\\_index</strong>(.*?)<strong>style\\_ref\\_url</strong>", ref, "what style_index is").group(1)
+    styles = [int(n) for n in re.findall(r"(?m)^ *- (-?\d+)：", section)]
+    if not styles:
+        sys.exit("The reference no longer lists the portrait styles; nothing changed")
+    return regions_of(docs, "wanx-style-repaint-v1", "wanx-style-repaint-v1", zh=True), styles
 
 
 def unsaved(read, docs):
@@ -1323,6 +1341,16 @@ def render_cosyvoice(model, regions, voice, aigc, ranges, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def render_repaint(regions, styles, label, description):
+    label = label or "Wan Portrait Style Repaint"
+    description = description or f"{label}: a portrait redrawn in a preset style or in the style of a second picture, through Alibaba Cloud Model Studio (Beijing only)."
+    opts = "".join(f'  {{ value = {n}, label = "{REPAINT_LABELS.get(n, f"Style {n}")}" }},\n' for n in styles)
+    parts = [header("wanx-style-repaint-v1", label, description).replace('prompt = "required"', 'prompt = "none"') + "max_images = 2\n",
+             f'[params.style_index]\nlabel = "Style"\ntype = "select"\ndefault = 3\noptions = [\n{opts}]\n'
+             'note = "The first picture is the portrait. My own style picture takes a second one."\n']
+    return "\n".join(parts + address_params(regions))
+
+
 def render_style(regions, styles, label, description):
     label = label or "Video Style Transform"
     description = description or f"{label}: one clip redrawn in a preset style, through Alibaba Cloud Model Studio."
@@ -1376,6 +1404,14 @@ def main():
     vidu_startend = unsaved(read_vidu_startend, ap.parse_args().docs)
     wan27_edit = unsaved(read_wan27_edit, ap.parse_args().docs)
     made.update(render_wan27_video(unsaved(read_wan27_video, ap.parse_args().docs)))
+    repaint = unsaved(read_repaint, ap.parse_args().docs)
+    old = OUT / "wanx-style-repaint-v1.toml"
+    if repaint:
+        kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+        made[old] = render_repaint(*repaint, kept.get("label"), kept.get("description"))
+    elif repaint is not None:
+        old.unlink(missing_ok=True)
+        (ENGINE / "profiles" / "standby" / "IMG" / "wanx-style-repaint-v1.yaml").unlink(missing_ok=True)
     old = ENGINE / "endpoints" / "VID-Models" / "video-style-transform.toml"
     if style:
         kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}

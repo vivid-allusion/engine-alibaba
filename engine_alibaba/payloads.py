@@ -130,6 +130,8 @@ def build_input(
         return _translate_body(spec, parameters, item), warnings
     if spec.model == "image-erase-completion":
         return _erase_body(spec, parameters, item), warnings
+    if spec.model == "wanx-style-repaint-v1":
+        return _repaint_body(spec, parameters, item), warnings
     if spec.model == "wanx-poster-generation-v1":
         return _poster_body(spec, parameters, prompt, item), warnings
     if spec.model.startswith("vidu/") and spec.model.endswith("_reference2image"):
@@ -380,6 +382,16 @@ def _erase_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> dict:
                           f"{item.path.name} has {len(pictures)}")
     inputs = dict(zip(("image_url", "mask_url", "foreground_url"), pictures))
     return {"input": inputs, "parameters": parameters}
+
+
+def _repaint_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> dict:
+    pictures = item.reference_urls
+    style = _to_int(parameters.get("style_index", 3))
+    if len(pictures) != 1 + (style == -1):
+        needs = "2 pictures, the portrait and the style picture" if style == -1 else "exactly 1 picture, the portrait"
+        raise EngineError(f"{spec.model} style {style} takes {needs}; {item.path.name} has {len(pictures)}")
+    inputs = {"style_index": style, **dict(zip(("image_url", "style_ref_url"), pictures))}
+    return {"input": inputs, "parameters": {}}
 
 
 def _poster_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
