@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling and Vidu picture TOMLs from Alibaba's picture lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu and sketch picture TOMLs from Alibaba's picture lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -189,6 +189,16 @@ def read_vidu(docs, english):
     return vidu
 
 
+def read_sketch(docs):
+    if not re.search(r"\[wanx-sketch-to-image-lite\]\(", fetch(docs, "model-list-image-generation", zh=True)):
+        return None
+    ref = fetch(docs, "wanx-sketch-to-image-api-reference", zh=True)
+    styles = re.findall(r"(?m)^\s*- \\(<[a-z0-9 ]+>)：", ref)
+    if not styles:
+        sys.exit("The reference no longer says the sketch styles")
+    return regions_of(docs, "wanx-sketch-to-image-lite", "wanx-sketch-to-image-lite", zh=True), styles
+
+
 def read_all(docs):
     listing = fetch(docs, "model-list-image-generation")
     pages = re.findall(r"\[(qwen-image-[\w.\-]+)\]\(/help/en/model-studio/([\w\-]+)\)", listing)
@@ -206,7 +216,7 @@ def read_all(docs):
         "agent": find(r"Qwen-Image ([\d.]+) defaults to `agent`", ref, "who defaults to agent").group(1),
     }
     models = {model: regions_of(docs, model, slug) for model, slug in pages}
-    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing)
+    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs)
 
 
 def q(s):
@@ -354,6 +364,19 @@ def render_vidu(model, regions, sizes, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def render_sketch(regions, styles, label, description):
+    label = label or "Wan Sketch to Image Lite"
+    description = description or f"{label}: a picture drawn from a sketch and words, through Alibaba Cloud Model Studio."
+    parts = [header("wanx-sketch-to-image-lite", label, description) + "max_images = 1\n",
+             select("style", "Style", "<auto>", [(v, v[1:-1]) for v in styles]),
+             select("size", "Size", "768*768", [("768*768", "768×768 (1:1)")]),
+             '[params.n]\nlabel = "Pictures"\ntype = "integer"\ndefault = 1\nmin = 1\nmax = 4\n',
+             '[params.sketch_weight]\nlabel = "Sketch weight"\ntype = "integer"\ndefault = 10\nmin = 0\nmax = 10\n'
+             'note = "How closely the picture follows the sketch: 10 is closest."\n',
+             boolean("sketch_extraction", "Extract sketch", "false", "Turn on when the picture is a photo, not line art: its edges become the sketch.")]
+    return "\n".join(parts + address_params(regions))
+
+
 def render(model, regions, rules, label, description):
     ver = model.removeprefix("qwen-image-").split("-")[0]
     new = ver in rules["new"]
@@ -385,7 +408,7 @@ def render(model, regions, rules, label, description):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
-    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu = read_all(ap.parse_args().docs)
+    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch = read_all(ap.parse_args().docs)
     made = {}
     for model, regions in models.items():
         old = OUT / f"{model}.toml"
@@ -414,6 +437,13 @@ def main():
         old = OUT / f"{model}-reference2image.toml"
         kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
         made[old] = render_vidu(model, *spec, kept.get("label"), kept.get("description"))
+    old = OUT / "wanx-sketch-to-image-lite.toml"
+    if sketch:
+        kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+        made[old] = render_sketch(*sketch, kept.get("label"), kept.get("description"))
+    else:
+        old.unlink(missing_ok=True)
+        (ENGINE / "profiles" / "standby" / "IMG" / "wanx-sketch-to-image-lite.yaml").unlink(missing_ok=True)
     for stale in OUT.glob("qwen-image-*.toml"):
         if stale not in made:
             stale.unlink()

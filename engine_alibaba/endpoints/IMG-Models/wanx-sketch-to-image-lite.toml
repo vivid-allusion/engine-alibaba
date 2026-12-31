@@ -1,0 +1,72 @@
+id = "wanx-sketch-to-image-lite"
+label = "Wan Sketch to Image Lite"
+category = "IMG"
+platform = "alibaba"
+endpoint = "wanx-sketch-to-image-lite"
+description = "Wan Sketch to Image Lite: a picture drawn from a sketch and words, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "image"
+prompt = "required"
+max_images = 1
+
+[params.style]
+label = "Style"
+type = "select"
+default = "<auto>"
+options = [
+  { value = "<auto>", label = "auto" },
+  { value = "<3d cartoon>", label = "3d cartoon" },
+  { value = "<anime>", label = "anime" },
+  { value = "<oil painting>", label = "oil painting" },
+  { value = "<watercolor>", label = "watercolor" },
+  { value = "<sketch>", label = "sketch" },
+  { value = "<chinese painting>", label = "chinese painting" },
+  { value = "<flat illustration>", label = "flat illustration" },
+]
+
+[params.size]
+label = "Size"
+type = "select"
+default = "768*768"
+options = [
+  { value = "768*768", label = "768×768 (1:1)" },
+]
+
+[params.n]
+label = "Pictures"
+type = "integer"
+default = 1
+min = 1
+max = 4
+
+[params.sketch_weight]
+label = "Sketch weight"
+type = "integer"
+default = 10
+min = 0
+max = 10
+note = "How closely the picture follows the sketch: 10 is closest."
+
+[params.sketch_extraction]
+label = "Extract sketch"
+type = "boolean"
+default = false
+note = "Turn on when the picture is a photo, not line art: its edges become the sketch."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "cn-beijing"
+options = [
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

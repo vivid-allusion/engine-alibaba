@@ -88,6 +88,8 @@ def build_input(
         return _wan_image_body(spec, parameters, prompt, item), warnings
     if spec.model.startswith(OLD_WAN_IMAGES):
         return _old_wan_image_body(spec, parameters, prompt, item), warnings
+    if spec.model == "wanx-sketch-to-image-lite":
+        return _sketch_body(spec, parameters, prompt, item), warnings
     if spec.model.startswith("vidu/") and spec.model.endswith("_reference2image"):
         return _vidu_image_body(spec, parameters, prompt, item), warnings
     if spec.model == "kling/kling-v4-long-image-generation":
@@ -176,6 +178,15 @@ def _old_wan_image_body(spec: EndpointSpec, parameters: dict, prompt: str, item:
     if edits:
         inputs["images"] = [_inline(ref) for ref in pictures]
     return {"input": inputs, "parameters": parameters}
+
+
+def _sketch_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
+    pictures = item.reference_urls
+    if len(pictures) != 1:
+        raise EngineError(f"{spec.model} takes exactly 1 picture, the sketch; {item.path.name} has {len(pictures)}")
+    # Alibaba draws four, and bills four, when n is left out.
+    parameters.setdefault("n", 1)
+    return {"input": {"prompt": prompt, "sketch_image_url": _inline(pictures[0])}, "parameters": parameters}
 
 
 def _vidu_image_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
