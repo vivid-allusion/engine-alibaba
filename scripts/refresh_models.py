@@ -561,6 +561,17 @@ def read_wan26(docs):
     return wan26
 
 
+def read_wan27_edit(docs):
+    slug = re.search(r"\[wan2\.7-videoedit]\(/help/en/model-studio/([\w\-]+)\)", fetch(docs, "model-list-video-generation"))
+    if not slug:
+        return ()
+    ref = fetch(docs, "wan-video-editing-api-reference")
+    tiers, tier = find(r"- wan2\.7-videoedit: valid values: ([\dP, ]+)\. The default value is `(\d+P)`", ref, "Wan 2.7 video edit's resolutions").groups()
+    least, high = find(r"Value range: Integers between \\\[(\d+), (\d+)]", ref, "Wan 2.7 video edit's duration").groups()
+    most = find(r"- wan2\.7-videoedit: The length must not exceed (\d+) characters", ref, "how long a Wan 2.7 video edit prompt may be").group(1)
+    return regions_of(docs, "wan2.7-videoedit", slug.group(1)), re.findall(r"\d+P", tiers), tier, least, high, most
+
+
 def read_wan26_i2v(docs):
     slug = dict(re.findall(r"\[(wan2\.6-i2v(?:-flash)?)\]\(/help/en/model-studio/([\w\-]+)\)", fetch(docs, "model-list-video-generation")))
     found = {}
@@ -1240,6 +1251,25 @@ def render_wan26(model, regions, res, least, most, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def render_wan27_edit(regions, res, res_default, least, high, most, label, description):
+    label = label or "Wan 2.7 Video Edit"
+    description = description or f"{label}: a clip changed by words and reference pictures, through Alibaba Cloud Model Studio."
+    parts = [header("wan2.7-videoedit", label, description)
+             .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')
+             .replace('prompt = "required"', 'prompt = "optional"')
+             + f'slots = ["reference_video", "reference_image"]\nduration_param_name = "duration"\nmax_prompt = {most}\n',
+             select("resolution", "Resolution", res_default, [(v, v) for v in res], "Output resolution."),
+             select("ratio", "Aspect ratio", "same", [("same", "Same as the clip"), *((v, v) for v in WAN26_RATIOS)]),
+             f'[params.duration]\nlabel = "Duration"\ntype = "integer"\ndefault = 0\nmin = 0\nmax = {high}\n'
+             f'note = "Seconds. 0 keeps the clip\'s length; {least} to {high} cuts it."\n',
+             select("audio_setting", "Audio", "auto", [("auto", "auto"), ("origin", "origin")],
+                    "auto lets the model decide; origin keeps the clip's own sound."),
+             boolean("prompt_extend", "Prompt rewriting", "true", "Let Alibaba rewrite the prompt before generating."),
+             boolean("watermark", "Watermark", "false", "Add a watermark."), SEED,
+             '[params.negative_prompt]\nlabel = "Negative prompt"\ntype = "text"\nnote = "What the video should not show."\n']
+    return "\n".join(parts + address_params(regions))
+
+
 def render_wan26_i2v(model, regions, res, res_default, least, high, default, most, label, description):
     label = label or "Wan 2.6 Image to Video" + (" Flash" if model.endswith("flash") else "")
     description = description or f"{label}: video from one picture, with an optional sound, through Alibaba Cloud Model Studio."
@@ -1344,6 +1374,7 @@ def main():
     kling_video = unsaved(read_kling_video, ap.parse_args().docs)
     style = unsaved(read_style, ap.parse_args().docs)
     vidu_startend = unsaved(read_vidu_startend, ap.parse_args().docs)
+    wan27_edit = unsaved(read_wan27_edit, ap.parse_args().docs)
     made.update(render_wan27_video(unsaved(read_wan27_video, ap.parse_args().docs)))
     old = ENGINE / "endpoints" / "VID-Models" / "video-style-transform.toml"
     if style:
@@ -1562,6 +1593,12 @@ def main():
             made[old] = render_wan26_i2v(model, *wan26_i2v[model], kept.get("label"), kept.get("description"))
         else:
             old.unlink(missing_ok=True)
+    old = ENGINE / "endpoints" / "VID-Models" / "wan2.7-videoedit.toml"
+    if wan27_edit:
+        kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+        made[old] = render_wan27_edit(*wan27_edit, kept.get("label"), kept.get("description"))
+    elif wan27_edit is not None:
+        old.unlink(missing_ok=True)
     for stale in OUT.glob("qwen-image-*.toml"):
         if stale not in made:
             stale.unlink()

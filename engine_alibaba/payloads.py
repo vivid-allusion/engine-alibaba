@@ -93,6 +93,8 @@ def build_input(
         parameters["duration"] = _to_int(parameters.get("duration", 5))
         if tier == "1080P" and parameters["duration"] == 10:
             raise EngineError(f"{spec.model} makes 1080P videos of 5 or 8 seconds, not 10: {item.path.name}")
+    elif spec.model == "wan2.7-videoedit" and parameters.get("ratio") == "same":
+        del parameters["ratio"]
 
     if spec.model == "pixverse/pixverse-lipsync" and (item.references or {}).get("reference_audio"):
         prompt = ""  # a sound beats the words: they are not sent, so their length does not matter
@@ -463,12 +465,13 @@ def _kling_video_body(spec: EndpointSpec, parameters: dict, prompt: str, item: I
     return {"input": inputs, "parameters": parameters}
 
 
-# What each HappyHorse model takes, as {media type: (fewest, most)}, and the type a plain picture is.
+# What each HappyHorse model and Wan 2.7's video edit take, as {media type: (fewest, most)}, and the type a plain picture is.
 _HAPPYHORSE = {
     "t2v": ({}, "reference_image"),
     "i2v": ({"first_frame": (1, 1)}, "first_frame"),
     "r2v": ({"reference_image": (1, 9)}, "reference_image"),
     "edit": ({"video": (1, 1), "reference_image": (0, 5)}, "reference_image"),
+    "videoedit": ({"video": (1, 1), "reference_image": (0, 4)}, "reference_image"),
 }
 
 
@@ -690,7 +693,7 @@ def _media(model: str, item: InputFile) -> list[dict]:
         return _vidu_media(model, item)
     if model.startswith("pixverse/"):
         return _pixverse_media(model, item)
-    if model.startswith("happyhorse-"):
+    if model.startswith("happyhorse-") or model == "wan2.7-videoedit":
         return _happyhorse_media(model, item)
     if model in _R2V:
         media = [{"type": "reference_image", "url": url} for url in item.reference_urls]
