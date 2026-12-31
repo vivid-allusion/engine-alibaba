@@ -559,6 +559,18 @@ def read_cosyvoice(docs):
     return found
 
 
+def read_style(docs):
+    page = re.search(r"\[video-style-transform\]\(/help/en/model-studio/([\w\-]+)\)", fetch(docs, "model-list-video-generation"))
+    if not page:
+        return ()
+    ref = fetch(docs, "video-style-transform-api-reference")
+    find(r"api/v1/services/aigc/video-generation/video-synthesis", ref, "the video style transform's address")
+    styles = re.findall(r"(?m)^ *- (\d+): ([^\n,]+)", find(r"(?s)<strong>style</strong>(.*?)<strong>video", ref, "the styles").group(1))
+    if not styles:
+        sys.exit("The video style transform reference no longer lists its styles; nothing changed")
+    return regions_of(docs, "video-style-transform", page.group(1)), styles
+
+
 def unsaved(read, docs):
     try:
         return read(docs)
@@ -1149,6 +1161,21 @@ def render_cosyvoice(model, regions, voice, aigc, ranges, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def render_style(regions, styles, label, description):
+    label = label or "Video Style Transform"
+    description = description or f"{label}: one clip redrawn in a preset style, through Alibaba Cloud Model Studio."
+    parts = [header("video-style-transform", label, description)
+             .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')
+             .replace('prompt = "required"', 'prompt = "none"')
+             + 'slots = ["reference_video"]\n',
+             select("style", "Style", "0", styles),
+             '[params.video_fps]\nlabel = "Frame rate"\ntype = "integer"\ndefault = 15\nmin = 15\nmax = 25\n',
+             boolean("animate_emotion", "Animate emotion", "true", "Sharpen the faces' expressions and lip sync."),
+             select("min_len", "Short side", "720", [("720", "720"), ("540", "540")], "Pixels on the short side; 720 costs more."),
+             boolean("use_SR", "Super resolution", "false", "Upscale the result; with 540 it comes out at 1080.")]
+    return "\n".join(parts + address_params(regions))
+
+
 def render(model, regions, rules, label, description):
     ver = model.removeprefix("qwen-image-").split("-")[0]
     new = ver in rules["new"]
@@ -1182,6 +1209,13 @@ def main():
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
     models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse, pixverse_zh, vidu_i2v, vidu_r2v, wan3, lipsync, motioncontrol, upscale, wan21, wan26, wan22_i2v, wan25_t2v, wan25_i2v, wan22_s2v, animate, videoretalk, cosyvoice = read_all(ap.parse_args().docs)
     made = {}
+    style = unsaved(read_style, ap.parse_args().docs)
+    old = ENGINE / "endpoints" / "VID-Models" / "video-style-transform.toml"
+    if style:
+        kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+        made[old] = render_style(*style, kept.get("label"), kept.get("description"))
+    elif style is not None:
+        old.unlink(missing_ok=True)
     for model, regions in models.items():
         old = OUT / f"{model}.toml"
         kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}

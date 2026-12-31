@@ -139,6 +139,8 @@ def build_input(
         content = [{"text": prompt}, *({"image": ref} for ref in item.reference_urls)]
         return {"input": {"messages": [{"role": "user", "content": content}]}, "parameters": parameters}, warnings
 
+    if spec.model == "video-style-transform":
+        return _style_body(spec, parameters, item), warnings
     if spec.model == "pixverse/pixverse-lipsync":
         return _lipsync_body(spec, parameters, prompt, item), warnings
     if spec.model == "pixverse/pixverse-motioncontrol":
@@ -512,6 +514,16 @@ def _upscale_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> dict
     if len(clips) != 1:
         raise EngineError(f"{spec.model} takes 1 reference_video; {item.path.name} has {len(clips)}")
     return {"input": {"media": [{"type": "video_url", "url": clips[0]}]}, "parameters": parameters}
+
+
+def _style_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> dict:
+    clips = (item.references or {}).get("reference_video", [])
+    if len(clips) != 1:
+        raise EngineError(f"{spec.model} takes 1 reference_video; {item.path.name} has {len(clips)}")
+    for key in ("style", "video_fps", "min_len"):
+        if key in parameters:
+            parameters[key] = int(parameters[key])
+    return {"input": {"video_url": clips[0]}, "parameters": parameters}
 
 
 def _s2v_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> dict:

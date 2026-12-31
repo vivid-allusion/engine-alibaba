@@ -1,0 +1,72 @@
+id = "video-style-transform"
+label = "Video Style Transform"
+category = "VID"
+platform = "alibaba"
+endpoint = "video-style-transform"
+description = "Video Style Transform: one clip redrawn in a preset style, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "video"
+prompt = "none"
+slots = ["reference_video"]
+
+[params.style]
+label = "Style"
+type = "select"
+default = "0"
+options = [
+  { value = "0", label = "Japanese manga" },
+  { value = "1", label = "American comics" },
+  { value = "2", label = "Fresh-style comics" },
+  { value = "3", label = "3D cartoon" },
+  { value = "4", label = "Chinese-style cartoon (best for traditional Chinese costume inputs)" },
+  { value = "5", label = "Paper craft style" },
+  { value = "6", label = "Simple illustration" },
+  { value = "7", label = "Chinese ink painting style" },
+]
+
+[params.video_fps]
+label = "Frame rate"
+type = "integer"
+default = 15
+min = 15
+max = 25
+
+[params.animate_emotion]
+label = "Animate emotion"
+type = "boolean"
+default = true
+note = "Sharpen the faces' expressions and lip sync."
+
+[params.min_len]
+label = "Short side"
+type = "select"
+default = "720"
+options = [
+  { value = "720", label = "720" },
+  { value = "540", label = "540" },
+]
+note = "Pixels on the short side; 720 costs more."
+
+[params.use_SR]
+label = "Super resolution"
+type = "boolean"
+default = false
+note = "Upscale the result; with 540 it comes out at 1080."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "cn-beijing"
+options = [
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

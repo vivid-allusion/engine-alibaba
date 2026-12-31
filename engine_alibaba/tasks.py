@@ -100,6 +100,8 @@ def output_urls(record: dict) -> list[str]:
         return [record["image_url"]]
     if record.get("output_image_url"):
         return [record["output_image_url"]]
+    if record.get("output_video_url"):
+        return [record["output_video_url"]]
     if not record.get("video_url"):
         return []
     return [str(record[key]) for key in ("video_url", "last_frame_url") if record.get(key)]
