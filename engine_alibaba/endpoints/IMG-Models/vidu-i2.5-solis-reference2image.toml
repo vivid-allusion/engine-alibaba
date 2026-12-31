@@ -1,0 +1,100 @@
+id = "vidu-i2.5-solis-reference2image"
+label = "Vidu i2.5 Solis Image"
+category = "IMG"
+platform = "alibaba"
+endpoint = "vidu/vidu-i2.5-solis_reference2image"
+description = "Vidu i2.5 Solis Image: pictures from words and from up to 16 pictures, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "image"
+prompt = "required"
+
+[params.size]
+label = "Size"
+type = "select"
+default = "auto"
+options = [
+  { value = "auto", label = "Auto" },
+  { value = "1024*1024", label = "1024*1024" },
+  { value = "1280*720", label = "1280*720" },
+  { value = "720*1280", label = "720*1280" },
+  { value = "1536*1024", label = "1536*1024" },
+  { value = "1024*1536", label = "1024*1536" },
+  { value = "2048*2048", label = "2048*2048" },
+  { value = "2560*1440", label = "2560*1440" },
+  { value = "1440*2560", label = "1440*2560" },
+  { value = "3840*2160", label = "3840*2160" },
+  { value = "2160*3840", label = "2160*3840" },
+]
+note = "Output size, width*height. Auto lets the model decide."
+
+[params.n]
+label = "Pictures"
+type = "integer"
+default = 1
+min = 1
+max = 10
+
+[params.quality]
+label = "Quality"
+type = "select"
+default = "auto"
+options = [
+  { value = "auto", label = "auto" },
+  { value = "Lite", label = "Lite" },
+  { value = "Std", label = "Std" },
+  { value = "Pro", label = "Pro" },
+  { value = "Prime", label = "Prime" },
+  { value = "Ultra", label = "Ultra" },
+]
+
+[params.background]
+label = "Background"
+type = "select"
+default = "auto"
+options = [
+  { value = "auto", label = "auto" },
+  { value = "opaque", label = "opaque" },
+  { value = "transparent", label = "transparent" },
+]
+note = "Transparent needs png or webp."
+
+[params.output_format]
+label = "Format"
+type = "select"
+default = "png"
+options = [
+  { value = "png", label = "png" },
+  { value = "jpeg", label = "jpeg" },
+  { value = "webp", label = "webp" },
+]
+
+[params.seed]
+label = "Seed"
+type = "integer"
+min = 0
+max = 2147483647
+note = "Random when empty or 0."
+
+[params.watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Add a watermark."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "cn-beijing"
+options = [
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

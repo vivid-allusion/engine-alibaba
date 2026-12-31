@@ -73,7 +73,7 @@ KLING_VIDEO = {  # model: label of a new file
 VIDU = {  # model: label of a new file
     "vidu-image": "Vidu Image", "vidu-image-pro": "Vidu Image Pro", "vidu-image-lite": "Vidu Image Lite",
     "viduq2-fast": "Vidu Q2 Fast Image", "viduq2-pro": "Vidu Q2 Pro Image", "viduq3-fast": "Vidu Q3 Fast Image",
-    "viduq3.1-fast": "Vidu Q3.1 Fast Image",
+    "viduq3.1-fast": "Vidu Q3.1 Fast Image", "vidu-i2.5-fos": "Vidu i2.5 Fos Image", "vidu-i2.5-solis": "Vidu i2.5 Solis Image",
 }
 VIDU_I2V = {  # model: label of a new file
     "viduq4-preview": "Vidu Q4 Preview", "viduq3-pro-fast": "Vidu Q3 Pro Fast", "viduq3-pro": "Vidu Q3 Pro",
@@ -256,6 +256,10 @@ def read_vidu(docs, english):
     english = named(english)
     vidu = {}
     for model, slug in pages.items():
+        if "i2.5" in model:
+            most = find(r"vidu-i2\.5-solis\\_reference2image时，取值范围为1～(\d+)", ref, "how many pictures Vidu i2.5 makes").group(1)
+            vidu[model] = regions_of(docs, model, slug, zh=True), most
+            continue
         if model != "viduq3.1-fast" and not sizes.get(model):
             sys.exit(f"The reference no longer says {model}'s sizes")
         regions = regions_of(docs, model, slug, zh=True)
@@ -917,10 +921,19 @@ def render_kling_video(model, regions, modes, mode, duration, label, description
 
 def render_vidu(model, regions, sizes, label, description):
     label = label or VIDU[model]
-    description = description or f"{label}: pictures from words and from up to 14 pictures, through Alibaba Cloud Model Studio."
+    description = description or f"{label}: pictures from words and from up to {16 if 'i2.5' in model else 14} pictures, through Alibaba Cloud Model Studio."
     parts = [header(f"{model}-reference2image", label, description, f"vidu/{model}_reference2image")]
     watermark = boolean("watermark", "Watermark", "false", "Add a watermark.")
-    if model == "viduq3.1-fast":  # no seed: it does nothing for this model
+    if "i2.5" in model:  # sizes is the most pictures here; mask is left out: the wizard has no slot for an edit area
+        shapes = ("1024*1024", "1280*720", "720*1280", "1536*1024", "1024*1536", "2048*2048", "2560*1440", "1440*2560", "3840*2160", "2160*3840")
+        parts += [size_param("auto", [("auto", "Auto"), *((v, v) for v in shapes)], "Output size, width*height. Auto lets the model decide."),
+                  f'[params.n]\nlabel = "Pictures"\ntype = "integer"\ndefault = 1\nmin = 1\nmax = {sizes}\n',
+                  select("quality", "Quality", "auto", [(v, v) for v in ("auto", "Lite", "Std", "Pro", "Prime", "Ultra")]),
+                  select("background", "Background", "auto", [(v, v) for v in ("auto", "opaque", "transparent")],
+                         "Transparent needs png or webp."),
+                  select("output_format", "Format", "png", [(v, v) for v in ("png", "jpeg", "webp")]),
+                  SEED.replace("when empty.", "when empty or 0."), watermark]
+    elif model == "viduq3.1-fast":  # no seed: it does nothing for this model
         resolutions, ratios = sizes
         parts += [select("resolution", "Resolution", "1K", [(v, v) for v in resolutions]),
                   select("aspect_ratio", "Aspect ratio", "auto", [(v, "Auto" if v == "auto" else v) for v in ratios]),

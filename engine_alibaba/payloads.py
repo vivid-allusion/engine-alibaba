@@ -448,10 +448,13 @@ def _poster_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputF
 
 def _vidu_image_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
     pictures = item.reference_urls
-    if len(pictures) > 14:
-        raise EngineError(f"{spec.model} takes at most 14 pictures; {item.path.name} has {len(pictures)}")
-    # The task fails without n, and 1 is the only value it takes.
-    parameters["n"] = 1
+    newer = "i2.5" in spec.model
+    most = 16 if newer else 14
+    if len(pictures) > most:
+        raise EngineError(f"{spec.model} takes at most {most} pictures; {item.path.name} has {len(pictures)}")
+    if not newer:
+        # The task fails without n, and 1 is the only value the others take.
+        parameters["n"] = 1
     content = [{"text": prompt}, *({"image": ref} for ref in pictures)]
     return {"input": {"messages": [{"role": "user", "content": content}]}, "parameters": parameters}
 
