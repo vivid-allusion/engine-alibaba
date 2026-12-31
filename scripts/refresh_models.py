@@ -386,10 +386,10 @@ def read_wan21(docs):
             tiers = find(rf"<strong>{model}</strong> ?[:：][^\n]*?(?:all resolutions corresponding to|可选分辨率：)([^\n]*)",
                          ref, f"{model}'s resolutions").group(1)
             lists = dict(re.findall(r"(?m)^\s*(\d+P)(?: tier:|档位：)[^\n]*\n((?:\s*- `\d+\*\d+`[^\n]*\n)+)", ref))
-            for tier in re.findall(r"\d+P", tiers):
-                sizes += re.findall(r"`(\d+)\*(\d+)`\s*[:：]\s*(\d+:\d+)", lists.get(tier, ""))
-            if not sizes:
+            found = [re.findall(r"`(\d+)\*(\d+)`\s*[:：]\s*(\d+:\d+)", lists.get(tier, "")) for tier in re.findall(r"\d+P", tiers)]
+            if not found or not all(found):
                 sys.exit(f"The reference no longer says {model}'s sizes")
+            sizes = sum(found, [])
         else:
             res = re.findall(r"\d+P", find(rf"- {model}[:：] ?(?:Valid values?: |可选值：)(\d+P[^.。\n]*)", ref,
                                            f"{model}'s resolutions").group(1))
