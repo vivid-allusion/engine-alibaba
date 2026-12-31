@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video and Vidu image-to-video TOMLs from Alibaba's lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, Vidu image-to-video and Wan 3.0 video TOMLs from Alibaba's lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -70,6 +70,7 @@ PIXVERSE = {  # kind: reference page, extra [general] lines
     "kf2v": ("pixverse-keyframe-to-video-api-reference", 'image_url_param = "image_urls"\nmedia_lists = ["image_urls"]\n'),
     "r2v": ("pixverse-reference-to-video-api-reference", 'slots = ["reference_image"]\nmedia_lists = ["reference_image"]\n'),
 }
+WAN3 = {"wan3.0-video": "Wan 3.0 Video", "wan3.0-video-prime": "Wan 3.0 Video Prime"}  # model: label of a new file
 LONG_LABELS = {"webpage": "Web page", "ecommerce": "Shop page", "short": "Short", "medium": "Medium", "long": "Long"}
 
 
@@ -296,6 +297,27 @@ def read_pixverse(docs):
     return pixverse
 
 
+def read_wan3(docs):
+    pages = re.findall(r"\[(wan3\.0-video(?:-prime)?)\]\(/help/en/model-studio/([\w\-]+)\)", fetch(docs, "model-list-video-generation"))
+    if not pages:
+        return {}
+    ref = fetch(docs, "wan3-video-generation-api-reference")
+    res = find(r"Default value: `(\w+)`\. Valid values:\s*\n((?:\s*- `\w+`\s*\n)+)", ref, "Wan 3.0's resolutions")
+    ratios = find(r"(?s)<strong>ratio</strong>(.*?)<strong>duration</strong>", ref, "Wan 3.0's ratios").group(1)
+    ratio = find(r"- `([\w:]+)` \(Default value\)", ratios, "Wan 3.0's default ratio").group(1)
+    duration = find(r"Default value: (\d+)\.\s*- Without video input: an integer in the range \\\[\d+, (\d+)]", ref, "Wan 3.0's duration")
+    most = find(r"a maximum of ([\d,]+) characters", ref, "how long a Wan 3.0 prompt may be").group(1).replace(",", "")
+    settings = (res.group(1), re.findall(r"`(\w+)`", res.group(2)), ratio, re.findall(r"- `([\w:]+)`", ratios), *duration.groups(), most)
+    return {model: (regions_of(docs, model, slug), *settings) for model, slug in pages}
+
+
+def unsaved(read, docs):
+    try:
+        return read(docs)
+    except FileNotFoundError:  # a saved folder without these pages leaves their files as they are
+        return None
+
+
 def read_all(docs):
     listing = fetch(docs, "model-list-image-generation")
     pages = re.findall(r"\[(qwen-image-[\w.\-]+)\]\(/help/en/model-studio/([\w\-]+)\)", listing)
@@ -313,7 +335,7 @@ def read_all(docs):
         "agent": find(r"Qwen-Image ([\d.]+) defaults to `agent`", ref, "who defaults to agent").group(1),
     }
     models = {model: regions_of(docs, model, slug) for model, slug in pages}
-    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs), read_pixverse(docs), read_vidu_i2v(docs)
+    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs), unsaved(read_pixverse, docs), unsaved(read_vidu_i2v, docs), read_wan3(docs)
 
 
 def q(s):
@@ -568,6 +590,26 @@ def render_vidu_i2v(model, regions, res, res_default, duration, audio, label, de
     return "\n".join(parts + address_params(regions))
 
 
+def render_wan3(model, regions, res_default, res, ratio, ratios, default, high, most, label, description):
+    label = label or WAN3[model]
+    description = description or f"{label}: video from words, frames or reference pictures, videos and sounds, through Alibaba Cloud Model Studio."
+    parts = [header(model, label, description)
+             .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')
+             .replace('prompt = "required"', 'prompt = "optional"')
+             + 'image_url_param = "image_urls"\n'
+             'slots = ["first_frame", "last_frame", "reference_image", "reference_video", "reference_audio"]\n'
+             'media_lists = ["image_urls", "reference_image", "reference_video", "reference_audio"]\n'
+             f'duration_param_name = "duration"\nmax_prompt = {most}\n',
+             select("resolution", "Resolution", res_default, [(v, v) for v in res], "Output resolution."),
+             select("ratio", "Aspect ratio", ratio, [(v, v) for v in ratios], "`adaptive` follows the input media and the prompt."),
+             f'[params.duration]\nlabel = "Duration"\ntype = "integer"\ndefault = {default}\nmin = -1\nmax = {high}\n'
+             f'note = "Seconds, 2 to {high}; -1 lets the model choose."\n',
+             boolean("audio", "Audio", "true", "Whether the video has sound."),
+             boolean("prompt_extend", "Prompt extend", "true", "Let Alibaba rewrite the words before filming."),
+             boolean("watermark", "Watermark", "false", "Add a watermark."), SEED]
+    return "\n".join(parts + address_params(regions))
+
+
 def render(model, regions, rules, label, description):
     ver = model.removeprefix("qwen-image-").split("-")[0]
     new = ver in rules["new"]
@@ -599,7 +641,7 @@ def render(model, regions, rules, label, description):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
-    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse, vidu_i2v = read_all(ap.parse_args().docs)
+    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse, vidu_i2v, wan3 = read_all(ap.parse_args().docs)
     made = {}
     for model, regions in models.items():
         old = OUT / f"{model}.toml"
@@ -664,18 +706,25 @@ def main():
     else:
         old.unlink(missing_ok=True)
         (ENGINE / "profiles" / "standby" / "IMG" / "image-erase-completion.yaml").unlink(missing_ok=True)
-    for kind in PIXVERSE:
+    for kind in PIXVERSE if pixverse else ():
         old = ENGINE / "endpoints" / "VID-Models" / f"pixverse-v6-{kind}.toml"
         if kind in pixverse:
             kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
             made[old] = render_pixverse(kind, *pixverse[kind], kept.get("label"), kept.get("description"))
         else:
             old.unlink(missing_ok=True)
-    for model in VIDU_I2V:
+    for model in VIDU_I2V if vidu_i2v else ():
         old = ENGINE / "endpoints" / "VID-Models" / f"{model}-img2video.toml"
         if model in vidu_i2v:
             kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
             made[old] = render_vidu_i2v(model, *vidu_i2v[model], kept.get("label"), kept.get("description"))
+        else:
+            old.unlink(missing_ok=True)
+    for model in WAN3:
+        old = ENGINE / "endpoints" / "VID-Models" / f"{model}.toml"
+        if model in wan3:
+            kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+            made[old] = render_wan3(model, *wan3[model], kept.get("label"), kept.get("description"))
         else:
             old.unlink(missing_ok=True)
     for stale in OUT.glob("qwen-image-*.toml"):

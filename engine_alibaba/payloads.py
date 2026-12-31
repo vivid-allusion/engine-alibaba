@@ -372,6 +372,13 @@ def _media(model: str, item: InputFile) -> list[dict]:
     for slot, urls in (item.references or {}).items():
         media += [{"type": slot, "url": url} for url in urls]
 
+    if model.startswith("wan3.0-video"):
+        kinds = [entry["type"] for entry in media]
+        if {"first_frame", "last_frame"} & set(kinds) and set(kinds) - {"first_frame", "last_frame"}:
+            raise EngineError(f"{model} takes frames or references, not both: {item.path.name}")
+        for kind, most in (("reference_image", 10), ("reference_video", 5), ("reference_audio", 5)):
+            if kinds.count(kind) > most:
+                raise EngineError(f"{model} takes at most {most} {kind}; {item.path.name} has {kinds.count(kind)}")
     if model == "wan2.7-t2v" and [entry["type"] for entry in media] not in ([], ["reference_audio"]):
         raise EngineError(f"{model} takes at most one reference_audio and no other media: {item.path.name}")
     if model == "wan2.7-i2v-2026-04-25":
