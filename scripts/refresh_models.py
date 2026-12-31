@@ -286,7 +286,16 @@ def read_vace(docs):
     longest = find(r"maximum length is (\d+) characters", tab, "how long a multi-image reference prompt may be").group(1)
     default = find(r"- `(\d+\*\d+)` \(Default\)", tab, "the multi-image reference's default size").group(1)
     sizes = re.findall(r"- `(\d+)\*(\d+)`[^\n]*?aspect ratio is (\d+:\d+)", tab)
-    return {model: (regions_of(docs, model, slug), most, longest, default, sizes) for model, slug in pages}
+    reference = fetch(docs, "wanx-vace-api-reference")
+    edit = find(r'(?s)<Tab title="Local editing">(.*?)</Tab>', reference, "the local editing").group(1)
+    find(r"Local editing is set to `video_edit`", edit, "the function video_edit")
+    modes = find(r"(?s)expand\\_mode</strong>(.*?)<strong>size", edit, "the expand modes").group(1)
+    edit_sizes = re.findall(r"- `(\d+)\*(\d+)`[^\n]*?aspect ratio is (\d+:\d+)", edit)
+    edit = (find(r"maximum length is (\d+) characters", edit, "how long a local editing prompt may be").group(1),
+            find(r"- `(\d+\*\d+)` \(Default\)", edit, "the local editing default size").group(1), edit_sizes,
+            re.findall(r"- `(\w+)`", modes), find(r"- `(\w+)` \(Default\)", modes, "the default expand mode").group(1),
+            find(r"The default value is ([\d.]+), which is recommended", edit, "the default expand ratio").group(1))
+    return {model: (regions_of(docs, model, slug), most, longest, default, sizes, edit) for model, slug in pages}
 
 
 def read_translate(docs):
@@ -712,6 +721,28 @@ def render_vace(model, regions, most, longest, default, sizes, label, descriptio
     return "\n".join(parts + address_params(regions))
 
 
+def render_vace_edit(model, regions, longest, default, sizes, modes, mode, ratio, label, description):
+    label = label or f"{model.split('2.1')[0].capitalize()} 2.1 VACE Plus Local Edit"
+    description = description or f"{label}: a video changed inside a mask by words and optionally one picture, through Alibaba Cloud Model Studio."
+    head = (header(model, label, description, f"{model}-video-edit").replace(f'id = "{model}"', f'id = "{model}-video-edit"')
+            .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"'))
+    parts = [head + 'slots = ["reference_video", "mask_image", "mask_video", "reference_image"]\nrequired_slots = ["reference_video"]\n'
+             f'api_model = {q(model)}\nmax_prompt = {longest}\n',
+             size_param(default, [(f"{w}*{h}", f"{w}×{h} ({ratio_})") for w, h, ratio_ in sizes], "Output size."),
+             select("control_condition", "Control condition", "none", [(c, c) for c in ("none", "posebodyface", "depth")],
+                    "What to take from the input video: nothing, face and body movements, or composition and motion."),
+             select("mask_type", "Mask type", "tracking", [(t, t) for t in ("tracking", "fixed")],
+                    "With a mask picture: tracking follows the moving subject, fixed stays put."),
+             f'[params.expand_ratio]\nlabel = "Expand ratio"\ntype = "number"\ndefault = {ratio}\nmin = 0\nmax = 1\n'
+             'note = "Tracking only: how far the mask grows outward."\n',
+             select("expand_mode", "Expand mode", mode, [(m, m) for m in modes], "Tracking only: the shape of the mask area."),
+             '[params.mask_frame_id]\nlabel = "Mask frame"\ntype = "integer"\ndefault = 1\nmin = 1\n'
+             'note = "With a mask picture: the frame of the video it fits."\n',
+             boolean("prompt_extend", "Prompt extend", "true", "Let Alibaba rewrite the words before filming."),
+             boolean("watermark", "Watermark", "false", "Add a watermark."), SEED]
+    return "\n".join(parts + address_params(regions))
+
+
 def render_translate(model, regions, source, target, label, description):
     label = label or ("Qwen-MT Image 2.0" if model.endswith("2.0") else "Qwen-MT Image")
     description = description or f"{label}: translates the words in one picture into another language, through Alibaba Cloud Model Studio."
@@ -997,7 +1028,13 @@ def main():
         old = ENGINE / "endpoints" / "VID-Models" / f"{model}.toml"
         if model in vace:
             kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
-            made[old] = render_vace(model, *vace[model], kept.get("label"), kept.get("description"))
+            made[old] = render_vace(model, *vace[model][:5], kept.get("label"), kept.get("description"))
+        else:
+            old.unlink(missing_ok=True)
+        old = old.with_name(f"{model}-video-edit.toml")
+        if model in vace:
+            kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+            made[old] = render_vace_edit(model, vace[model][0], *vace[model][5], kept.get("label"), kept.get("description"))
         else:
             old.unlink(missing_ok=True)
     for model, regions in wan.items():

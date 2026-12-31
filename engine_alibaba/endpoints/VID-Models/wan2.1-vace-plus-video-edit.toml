@@ -1,0 +1,110 @@
+id = "wan2.1-vace-plus-video-edit"
+label = "Wan 2.1 VACE Plus Local Edit"
+category = "VID"
+platform = "alibaba"
+endpoint = "wan2.1-vace-plus-video-edit"
+description = "Wan 2.1 VACE Plus Local Edit: a video changed inside a mask by words and optionally one picture, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "video"
+prompt = "required"
+slots = ["reference_video", "mask_image", "mask_video", "reference_image"]
+required_slots = ["reference_video"]
+api_model = "wan2.1-vace-plus"
+max_prompt = 800
+
+[params.size]
+label = "Size"
+type = "select"
+default = "1280*720"
+options = [
+  { value = "1280*720", label = "1280×720 (16:9)" },
+  { value = "720*1280", label = "720×1280 (9:16)" },
+  { value = "960*960", label = "960×960 (1:1)" },
+  { value = "832*1088", label = "832×1088 (3:4)" },
+  { value = "1088*832", label = "1088×832 (4:3)" },
+]
+note = "Output size."
+
+[params.control_condition]
+label = "Control condition"
+type = "select"
+default = "none"
+options = [
+  { value = "none", label = "none" },
+  { value = "posebodyface", label = "posebodyface" },
+  { value = "depth", label = "depth" },
+]
+note = "What to take from the input video: nothing, face and body movements, or composition and motion."
+
+[params.mask_type]
+label = "Mask type"
+type = "select"
+default = "tracking"
+options = [
+  { value = "tracking", label = "tracking" },
+  { value = "fixed", label = "fixed" },
+]
+note = "With a mask picture: tracking follows the moving subject, fixed stays put."
+
+[params.expand_ratio]
+label = "Expand ratio"
+type = "number"
+default = 0.05
+min = 0
+max = 1
+note = "Tracking only: how far the mask grows outward."
+
+[params.expand_mode]
+label = "Expand mode"
+type = "select"
+default = "hull"
+options = [
+  { value = "hull", label = "hull" },
+  { value = "bbox", label = "bbox" },
+  { value = "original", label = "original" },
+]
+note = "Tracking only: the shape of the mask area."
+
+[params.mask_frame_id]
+label = "Mask frame"
+type = "integer"
+default = 1
+min = 1
+note = "With a mask picture: the frame of the video it fits."
+
+[params.prompt_extend]
+label = "Prompt extend"
+type = "boolean"
+default = true
+note = "Let Alibaba rewrite the words before filming."
+
+[params.watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Add a watermark."
+
+[params.seed]
+label = "Seed"
+type = "integer"
+min = 0
+max = 2147483647
+note = "Random when empty."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "ap-southeast-1"
+options = [
+  { value = "ap-southeast-1", label = "Singapore" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

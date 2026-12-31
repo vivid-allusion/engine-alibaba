@@ -84,6 +84,7 @@ class EndpointSpec:
 
     id: str
     model: str
+    api_model: str = ""  # what Alibaba is told when the endpoint name is not its model name
     category: str = ""
     kind: str = "video"
     label: str = ""
@@ -242,6 +243,7 @@ def _read_spec(path: Path, category: str) -> EndpointSpec | None:
     return EndpointSpec(
         id=str(data["id"]),
         model=model,
+        api_model=str(general.get("api_model") or ""),
         category=str(data.get("category") or category),
         kind=str(general.get("kind") or infer_kind(model)),
         label=str(data.get("label") or data["id"]),
