@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, portrait-style-repaint, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Vidu reference-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video, Wan 2.6 reference-to-video, Wan 2.5 text-to-video, Wan 2.5 image-to-video, Wan 2.2 speech-to-video, Wan 2.2 Animate Move and Mix, VideoRetalk, Wan 3.0 video and CosyVoice v3.5 and v3 speech TOMLs from Alibaba's lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, portrait-style-repaint, inpainting, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Vidu reference-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video, Wan 2.6 reference-to-video, Wan 2.5 text-to-video, Wan 2.5 image-to-video, Wan 2.2 speech-to-video, Wan 2.2 Animate Move and Mix, VideoRetalk, Wan 3.0 video and CosyVoice v3.5 and v3 speech TOMLs from Alibaba's lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -656,6 +656,17 @@ def read_repaint(docs):
     if not styles:
         sys.exit("The reference no longer lists the portrait styles; nothing changed")
     return regions_of(docs, "wanx-style-repaint-v1", "wanx-style-repaint-v1", zh=True), styles
+
+
+def read_painting(docs):
+    if not re.search(r"\[wanx-x-painting\]\(", fetch(docs, "model-list-image-generation", zh=True)):
+        return ()
+    ref = fetch(docs, "vary-region-api-reference", zh=True)
+    styles = re.findall(r"(?m)^ *- \\(<[a-z0-9 ]+>)：", ref)
+    if not styles:
+        sys.exit("The reference no longer lists the inpainting styles; nothing changed")
+    most = find(r"长度不超过(\d+)个字符", ref, "how long an inpainting prompt may be").group(1)
+    return regions_of(docs, "wanx-x-painting", "wanx-x-painting", zh=True), styles, most
 
 
 def unsaved(read, docs):
@@ -1351,6 +1362,16 @@ def render_repaint(regions, styles, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def render_painting(regions, styles, most, label, description):
+    label = label or "Wan Inpainting"
+    description = description or f"{label}: paints what the words say into part of a picture. The first picture is the one to paint into, the second its mask (white is painted). Through Alibaba Cloud Model Studio. Alibaba offers it as a free trial only."
+    parts = [header("wanx-x-painting", label, description) + f"max_images = 2\nmax_prompt = {most}\n",
+             select("style", "Style", "<auto>", [(v, v[1:-1]) for v in styles]),
+             select("size", "Size", "1024*1024", [("1024*1024", "1024×1024 (1:1)"), ("720*1280", "720×1280 (9:16)"), ("1280*720", "1280×720 (16:9)")]),
+             '[params.n]\nlabel = "Pictures"\ntype = "integer"\ndefault = 1\nmin = 1\nmax = 4\n']
+    return "\n".join(parts + address_params(regions))
+
+
 def render_style(regions, styles, label, description):
     label = label or "Video Style Transform"
     description = description or f"{label}: one clip redrawn in a preset style, through Alibaba Cloud Model Studio."
@@ -1404,6 +1425,7 @@ def main():
     vidu_startend = unsaved(read_vidu_startend, ap.parse_args().docs)
     wan27_edit = unsaved(read_wan27_edit, ap.parse_args().docs)
     made.update(render_wan27_video(unsaved(read_wan27_video, ap.parse_args().docs)))
+    painting = unsaved(read_painting, ap.parse_args().docs)
     repaint = unsaved(read_repaint, ap.parse_args().docs)
     old = OUT / "wanx-style-repaint-v1.toml"
     if repaint:
@@ -1634,6 +1656,12 @@ def main():
         kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
         made[old] = render_wan27_edit(*wan27_edit, kept.get("label"), kept.get("description"))
     elif wan27_edit is not None:
+        old.unlink(missing_ok=True)
+    old = OUT / "wanx-x-painting.toml"
+    if painting:
+        kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+        made[old] = render_painting(*painting, kept.get("label"), kept.get("description"))
+    elif painting is not None:
         old.unlink(missing_ok=True)
     for stale in OUT.glob("qwen-image-*.toml"):
         if stale not in made:

@@ -1,0 +1,61 @@
+id = "wanx-x-painting"
+label = "Wan Inpainting"
+category = "IMG"
+platform = "alibaba"
+endpoint = "wanx-x-painting"
+description = "Wan Inpainting: paints what the words say into part of a picture. The first picture is the one to paint into, the second its mask (white is painted). Through Alibaba Cloud Model Studio. Alibaba offers it as a free trial only."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "image"
+prompt = "required"
+max_images = 2
+max_prompt = 75
+
+[params.style]
+label = "Style"
+type = "select"
+default = "<auto>"
+options = [
+  { value = "<auto>", label = "auto" },
+  { value = "<3d cartoon>", label = "3d cartoon" },
+  { value = "<anime>", label = "anime" },
+  { value = "<oil painting>", label = "oil painting" },
+  { value = "<watercolor>", label = "watercolor" },
+  { value = "<sketch>", label = "sketch" },
+  { value = "<chinese painting>", label = "chinese painting" },
+  { value = "<flat illustration>", label = "flat illustration" },
+]
+
+[params.size]
+label = "Size"
+type = "select"
+default = "1024*1024"
+options = [
+  { value = "1024*1024", label = "1024×1024 (1:1)" },
+  { value = "720*1280", label = "720×1280 (9:16)" },
+  { value = "1280*720", label = "1280×720 (16:9)" },
+]
+
+[params.n]
+label = "Pictures"
+type = "integer"
+default = 1
+min = 1
+max = 4
+
+[params.region]
+label = "Region"
+type = "select"
+default = "cn-beijing"
+options = [
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

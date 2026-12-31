@@ -118,6 +118,8 @@ def build_input(
         return _sketch_body(spec, parameters, prompt, item), warnings
     if spec.model == "wanx2.1-imageedit":
         return _imageedit_body(spec, parameters, prompt, item), warnings
+    if spec.model == "wanx-x-painting":
+        return _painting_body(spec, parameters, prompt, item), warnings
     if spec.model in ("wan2.1-vace-plus", "wanx2.1-vace-plus"):
         return _vace_body(spec, parameters, prompt, item), warnings
     if spec.model in ("wan2.1-vace-plus-video-edit", "wanx2.1-vace-plus-video-edit"):
@@ -278,6 +280,14 @@ def _imageedit_body(spec: EndpointSpec, parameters: dict, prompt: str, item: Inp
     if masked:
         inputs["mask_image_url"] = pictures[1]
     return {"input": inputs, "parameters": parameters}
+
+
+def _painting_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
+    pictures = item.reference_urls
+    if len(pictures) != 2:
+        raise EngineError(f"{spec.model} takes exactly 2 pictures, the one to paint into and the mask; {item.path.name} has {len(pictures)}")
+    parameters.setdefault("n", 1)
+    return {"input": {"prompt": prompt, "base_image_url": pictures[0], "mask_image_url": pictures[1]}, "parameters": parameters}
 
 
 def _vace_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
