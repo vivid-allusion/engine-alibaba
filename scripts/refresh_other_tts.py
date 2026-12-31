@@ -1,6 +1,7 @@
-"""The speech list's 'Other models' page: the TOMLs of qwen3-tts-flash and cosyvoice-v2, for refresh_models.py."""
+"""The speech list's 'Other models' page and its Qwen-Audio-TTS models: their TOMLs, for refresh_models.py."""
 import json
 import re
+import sys
 import tomllib
 
 # qwen3-tts-flash-realtime, the list's third model, is a WebSocket stream and is not offered.
@@ -24,6 +25,45 @@ def qwen_params(model, fetch, find):
     languages = ["Auto", *re.findall(r"- `(\w+)`", values)]
     return [select("voice", "Voice", voices[0], [(v, v) for v in voices]),
             select("language_type", "Language", "Auto", [(v, v) for v in languages])]
+
+
+def qwen_audio_params(model, fetch, find):
+    api = fetch("qwen-audio-tts-http-api").replace("\\", "")
+    section = find(rf"(?s)\n### {re.escape(model)} .*?(?=\n### |\Z)", fetch("qwen-audio-tts-voice-list"), f"{model}'s voices").group(0)
+    voice = find(r"voice parameter(?:</strong>|\*\*): (?:<code>)?([\w\\.]+)|<td><code>([\w\\.]+)</code></td>", section,
+                 f"{model}'s first voice")
+    voice = (voice.group(1) or voice.group(2)).replace("\\", "")
+
+    def number(key, name, kind, note=""):
+        low, high = find(rf"(?s)<code>{key}</code>.*?Range: \[([\d.]+), ([\d.]+)\]", api, f"the range of {key}").groups()
+        return f'[params.{key}]\nlabel = "{name}"\ntype = "{kind}"\nmin = {low}\nmax = {high}\n{note}'
+
+    def switch(key, name, default, note):
+        return f'[params.{key}]\nlabel = "{name}"\ntype = "boolean"\ndefault = {default}\nnote = {q(note)}\n'
+
+    formats = re.findall(r"`(\w+)`", find(r"Audio encoding\. Valid values: ([^\n]*)", api, "the formats").group(1))
+    rates = re.findall(r"\d+", find(r"Audio sample rate in Hz\. Valid values: ([^\n]*)", api, "the sample rates").group(1))
+    parts = [f'[params.voice]\nlabel = "Voice"\ntype = "text"\ndefault = {q(voice)}\nnote = "A voice ID from the model\'s voice list."\n',
+             select("format", "Format", "mp3", [(v, v.upper()) for v in formats]),
+             select("sample_rate", "Sample rate", "22050", [(r, f"{r} Hz") for r in rates])
+             + 'note = "With opus: 8000, 12000, 16000, 24000 or 48000 only."\n',
+             number("bit_rate", "Bit rate", "integer", 'note = "kbps; opus only."\n'),
+             number("volume", "Volume", "integer"), number("rate", "Rate", "number"), number("pitch", "Pitch", "number")]
+    if model == "qwen-audio-4-tts":
+        high = find(r"Specify a value greater than 0 and up to (\d+)", api, "the range of duration").group(1)
+        parts.append(f'[params.duration]\nlabel = "Duration"\ntype = "number"\nmin = 0\nmax = {high}\n'
+                     'note = "Target length of the whole sound, in seconds; empty = not set."\n')
+    return parts + [
+        switch("enable_ssml", "SSML", "false", "Read the words as SSML."),
+        number("seed", "Seed", "integer"),
+        '[params.language_hints]\nlabel = "Language"\ntype = "text"\nlist = true\nnote = "One language code, such as en or zh."\n',
+        '[params.instruction]\nlabel = "Instruction"\ntype = "text"\nnote = "Dialect, emotion or role, for voices that support it."\n',
+        switch("enable_llm_tn", "Smart text normalization", "true",
+               "Let a language model decide how numbers and units are read; slows the first sound."),
+        switch("enable_markdown_filter", "Markdown filter", "false", "Turn Markdown into text fit to read aloud."),
+        switch("enable_aigc_tag", "AIGC tag", "false", "Embed an invisible AI-generated identifier in WAV, MP3 or Opus."),
+        '[params.aigc_propagator]\nlabel = "AIGC propagator"\ntype = "text"\nnote = "Only with the AIGC tag."\n',
+        '[params.aigc_propagate_id]\nlabel = "AIGC propagate ID"\ntype = "text"\nnote = "Only with the AIGC tag."\n']
 
 
 def cosyvoice_params(model, fetch, find):
@@ -65,18 +105,25 @@ def run(docs, engine_dir, helpers):
     try:
         listed = dict(re.findall(r"\[([\w.\-]+)\]\(/help/en/model-studio/([\w\-]+)\)",
                                  page("model-list-speech-synthesis-other-models")))
-        for model, label in LABELS.items():
-            path = engine_dir / "endpoints" / "AUD-Models" / f"{model}.toml"
+        speech = dict(re.findall(r"\[(qwen-audio-[\w.\-]+)\]\(/help/en/model-studio/([\w\-]+)\)", page("model-list-speech-synthesis")))
+        if not speech:
+            sys.exit("The speech list has no Qwen-Audio-TTS entry; nothing changed")
+        listed.update(speech)
+        voices = engine_dir / "endpoints" / "AUD-Models"
+        gone += [f for f in voices.glob("qwen-audio-*.toml") if f.stem not in speech]
+        for model in [*LABELS, *speech]:
+            path = voices / f"{model}.toml"
             if model not in listed:
                 gone.append(path)
                 continue
             kept = tomllib.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-            label = kept.get("label") or label
+            label = kept.get("label") or LABELS.get(model) or "Qwen-Audio-TTS " + " ".join(
+                w.capitalize() for w in model.removeprefix("qwen-audio-").split("-") if w != "tts")
             description = kept.get("description") or f"{label}: speech from words, through Alibaba Cloud Model Studio."
             offered = regions_of(docs, model, listed[model])
             regions = [r for r in REGIONS if r in offered]
             default = next((r for r in ("eu-central-1", "ap-southeast-1") if r in regions), regions[0])
-            params = qwen_params if model.startswith("qwen") else cosyvoice_params
+            params = qwen_audio_params if model.startswith("qwen-audio") else qwen_params if model.startswith("qwen") else cosyvoice_params
             made[path] = "\n".join([
                 f'id = {q(model)}\nlabel = {q(label)}\ncategory = "AUD"\nplatform = "alibaba"\nendpoint = {q(model)}\n'
                 f'description = {q(description)}\n\n'
@@ -91,4 +138,5 @@ def run(docs, engine_dir, helpers):
         return {}
     for path in gone:
         path.unlink(missing_ok=True)
+        (engine_dir / "profiles" / "standby" / "AUD" / f"{path.stem}.yaml").unlink(missing_ok=True)
     return made

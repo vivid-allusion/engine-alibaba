@@ -1,0 +1,143 @@
+id = "qwen-audio-4-tts"
+label = "Qwen-Audio-TTS 4"
+category = "AUD"
+platform = "alibaba"
+endpoint = "qwen-audio-4-tts"
+description = "Qwen-Audio-TTS 4: speech from words, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "audio"
+prompt = "required"
+
+[params.voice]
+label = "Voice"
+type = "text"
+default = "longanlingxin_v4"
+note = "A voice ID from the model's voice list."
+
+[params.format]
+label = "Format"
+type = "select"
+default = "mp3"
+options = [
+  { value = "mp3", label = "MP3" },
+  { value = "pcm", label = "PCM" },
+  { value = "wav", label = "WAV" },
+  { value = "opus", label = "OPUS" },
+]
+
+[params.sample_rate]
+label = "Sample rate"
+type = "select"
+default = "22050"
+options = [
+  { value = "8000", label = "8000 Hz" },
+  { value = "12000", label = "12000 Hz" },
+  { value = "16000", label = "16000 Hz" },
+  { value = "22050", label = "22050 Hz" },
+  { value = "24000", label = "24000 Hz" },
+  { value = "44100", label = "44100 Hz" },
+  { value = "48000", label = "48000 Hz" },
+]
+note = "With opus: 8000, 12000, 16000, 24000 or 48000 only."
+
+[params.bit_rate]
+label = "Bit rate"
+type = "integer"
+min = 6
+max = 510
+note = "kbps; opus only."
+
+[params.volume]
+label = "Volume"
+type = "integer"
+min = 0
+max = 100
+
+[params.rate]
+label = "Rate"
+type = "number"
+min = 0.5
+max = 2.0
+
+[params.pitch]
+label = "Pitch"
+type = "number"
+min = 0.5
+max = 2.0
+
+[params.duration]
+label = "Duration"
+type = "number"
+min = 0
+max = 60
+note = "Target length of the whole sound, in seconds; empty = not set."
+
+[params.enable_ssml]
+label = "SSML"
+type = "boolean"
+default = false
+note = "Read the words as SSML."
+
+[params.seed]
+label = "Seed"
+type = "integer"
+min = 0
+max = 65535
+
+[params.language_hints]
+label = "Language"
+type = "text"
+list = true
+note = "One language code, such as en or zh."
+
+[params.instruction]
+label = "Instruction"
+type = "text"
+note = "Dialect, emotion or role, for voices that support it."
+
+[params.enable_llm_tn]
+label = "Smart text normalization"
+type = "boolean"
+default = true
+note = "Let a language model decide how numbers and units are read; slows the first sound."
+
+[params.enable_markdown_filter]
+label = "Markdown filter"
+type = "boolean"
+default = false
+note = "Turn Markdown into text fit to read aloud."
+
+[params.enable_aigc_tag]
+label = "AIGC tag"
+type = "boolean"
+default = false
+note = "Embed an invisible AI-generated identifier in WAV, MP3 or Opus."
+
+[params.aigc_propagator]
+label = "AIGC propagator"
+type = "text"
+note = "Only with the AIGC tag."
+
+[params.aigc_propagate_id]
+label = "AIGC propagate ID"
+type = "text"
+note = "Only with the AIGC tag."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "ap-southeast-1"
+options = [
+  { value = "ap-southeast-1", label = "Singapore" },
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."
