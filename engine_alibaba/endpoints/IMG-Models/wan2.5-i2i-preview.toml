@@ -1,0 +1,78 @@
+id = "wan2.5-i2i-preview"
+label = "Wan 2.5 Image Edit Preview"
+category = "IMG"
+platform = "alibaba"
+endpoint = "wan2.5-i2i-preview"
+description = "Wan 2.5 Image Edit Preview: edits from 1 to 3 pictures, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "image"
+prompt = "required"
+max_images = 3
+
+[params.size]
+label = "Size"
+type = "select"
+default = "auto"
+options = [
+  { value = "auto", label = "Auto" },
+  { value = "1280*1280", label = "1280×1280 (1:1)" },
+  { value = "1024*1024", label = "1024×1024 (1:1)" },
+  { value = "800*1200", label = "800×1200 (2:3)" },
+  { value = "1200*800", label = "1200×800 (3:2)" },
+  { value = "960*1280", label = "960×1280 (3:4)" },
+  { value = "1280*960", label = "1280×960 (4:3)" },
+  { value = "720*1280", label = "720×1280 (9:16)" },
+  { value = "1280*720", label = "1280×720 (16:9)" },
+  { value = "1344*576", label = "1344×576 (21:9)" },
+]
+note = "Auto: the last picture's shape."
+
+[params.n]
+label = "Pictures"
+type = "integer"
+default = 1
+min = 1
+max = 4
+
+[params.negative_prompt]
+label = "Negative prompt"
+type = "text"
+note = "What the picture should not show."
+
+[params.prompt_extend]
+label = "Prompt extend"
+type = "boolean"
+default = true
+note = "Let Alibaba rewrite the words before drawing."
+
+[params.watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Add a watermark."
+
+[params.seed]
+label = "Seed"
+type = "integer"
+min = 0
+max = 2147483647
+note = "Random when empty."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "ap-southeast-1"
+options = [
+  { value = "ap-southeast-1", label = "Singapore" },
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

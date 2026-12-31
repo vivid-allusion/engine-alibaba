@@ -88,6 +88,9 @@ def output_urls(record: dict) -> list[str]:
         # Wan 2.6 answers with one choice per picture.
         return [part["image"] for choice in record["choices"]
                 for part in (choice.get("message") or {}).get("content") or [] if part.get("image")]
+    if record.get("results"):
+        # Wan 2.5 and earlier: one result per picture; a failed one carries no url.
+        return [result["url"] for result in record["results"] if result.get("url")]
     if not record.get("video_url"):
         return []
     return [str(record[key]) for key in ("video_url", "last_frame_url") if record.get(key)]

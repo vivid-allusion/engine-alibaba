@@ -28,6 +28,9 @@ from .datatypes import EngineError, InputFile
 _TRUE = {"true", "yes", "1", "on"}
 _FALSE = {"false", "no", "0", "off"}
 
+#: The picture models of Wan 2.5 and earlier, which speak Alibaba's older task protocol.
+OLD_WAN_IMAGES = ("wan2.5-t2i", "wan2.5-i2i", "wan2.2-t2i", "wan2.1-t2i", "wanx2.1-t2i", "wanx2.0-t2i")
+
 
 def compose_prompt(profile: dict, item: InputFile) -> str:
     """``prompt_prefix`` + the file's prompt + ``prompt_suffix``, trimmed."""
@@ -79,6 +82,8 @@ def build_input(
         return {"input": {"text": prompt, **parameters}}, warnings
     if spec.model.startswith(("wan2.7-image", "wan2.6-image", "wan2.6-t2i", "qwen-image", "z-image")):
         return _wan_image_body(spec, parameters, prompt, item), warnings
+    if spec.model.startswith(OLD_WAN_IMAGES):
+        return _old_wan_image_body(spec, parameters, prompt, item), warnings
     if spec.model == "vidu/vidu-image_reference2image":
         return _vidu_image_body(spec, parameters, prompt, item), warnings
     if spec.model == "kling/kling-v4-long-image-generation":
@@ -138,14 +143,35 @@ def _wan_image_body(spec: EndpointSpec, parameters: dict, prompt: str, item: Inp
         parameters.setdefault("size", "2K")
         if pictures and parameters["size"] == "4K":
             raise EngineError(f"4K is for words only: {item.path.name} has pictures, so pick 1K or 2K")
-    content = []
-    for ref in pictures:
-        if not ref.startswith(("http://", "https://", "oss://", "data:")):
-            mime = mimetypes.guess_type(ref)[0] or "image/png"
-            ref = f"data:{mime};base64,{base64.b64encode(Path(ref).read_bytes()).decode()}"
-        content.append({"image": ref})
+    content = [{"image": _inline(ref)} for ref in pictures]
     content.append({"text": prompt})
     return {"input": {"messages": [{"role": "user", "content": content}]}, "parameters": parameters}
+
+
+def _inline(ref: str) -> str:
+    if ref.startswith(("http://", "https://", "oss://", "data:")):
+        return ref
+    mime = mimetypes.guess_type(ref)[0] or "image/png"
+    return f"data:{mime};base64,{base64.b64encode(Path(ref).read_bytes()).decode()}"
+
+
+def _old_wan_image_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
+    pictures = item.reference_urls
+    edits = spec.model.startswith("wan2.5-i2i")
+    if not edits and pictures:
+        raise EngineError(f"{spec.model} takes words only, no pictures; {item.path.name} has {len(pictures)}")
+    if edits and not 1 <= len(pictures) <= spec.max_images:
+        raise EngineError(f"{spec.model} takes 1 to {spec.max_images} pictures; {item.path.name} has {len(pictures)}")
+    if parameters.get("size") == "auto":
+        del parameters["size"]
+    # Alibaba draws four, and bills four, when n is left out.
+    parameters.setdefault("n", 1)
+    inputs: dict[str, Any] = {"prompt": prompt}
+    if "negative_prompt" in parameters:
+        inputs["negative_prompt"] = parameters.pop("negative_prompt")
+    if edits:
+        inputs["images"] = [_inline(ref) for ref in pictures]
+    return {"input": inputs, "parameters": parameters}
 
 
 def _vidu_image_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:

@@ -31,7 +31,7 @@ from typing import Any
 from . import outputs, tasks, transport
 from .catalog import Catalog, EndpointSpec, load_catalog
 from .datatypes import EngineError, InputFile, OutputFile, ProgressEvent
-from .payloads import build_input, compose_prompt
+from .payloads import OLD_WAN_IMAGES, build_input, compose_prompt
 
 DEFAULT_POLL_INTERVAL = 2.0
 DEFAULT_TASK_TIMEOUT = 3600.0
@@ -40,6 +40,8 @@ SUBMIT_PATH = "api/v1/services/aigc/video-generation/video-synthesis"
 STATUS_PATH = "api/v1/tasks/{id}"
 UPLOAD_PATH = "api/v1/uploads"
 IMAGE_TASK_PATH = "api/v1/services/aigc/image-generation/generation"
+T2I_TASK_PATH = "api/v1/services/aigc/text2image/image-synthesis"
+I2I_TASK_PATH = "api/v1/services/aigc/image2image/image-synthesis"
 SPEECH_PATH = "api/v1/services/audio/tts/SpeechSynthesizer"
 IMAGE_PATH = "api/v1/services/aigc/multimodal-generation/generation"
 
@@ -233,6 +235,8 @@ class Engine:
             headers["X-DashScope-OssResourceResolve"] = "enable"
         # A resent submit can be a second take, billed again.
         path = IMAGE_TASK_PATH if spec.category == "IMG" else SUBMIT_PATH
+        if spec.model.startswith(OLD_WAN_IMAGES):
+            path = I2I_TASK_PATH if spec.model.startswith("wan2.5-i2i") else T2I_TASK_PATH
         job = tasks.submit(self._make_request(prefix, retries=0), path, {"model": spec.model, **payload},
                            headers=headers, emit=self._emit, prefix=prefix)
         return tasks.await_job(

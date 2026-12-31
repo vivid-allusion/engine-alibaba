@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image and Wan 2.7/2.6 picture TOMLs from Alibaba's picture list and model pages.
+"""Rewrite the Qwen-Image and Wan picture TOMLs from Alibaba's picture list and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"), no network
@@ -36,6 +36,19 @@ WAN = {  # model: label of a new file
 }
 T2I_SIZES = [("1280*1280", "1280×1280 (1:1)"), ("1104*1472", "1104×1472 (3:4)"), ("1472*1104", "1472×1104 (4:3)"),
              ("960*1696", "960×1696 (9:16)"), ("1696*960", "1696×960 (16:9)")]
+OLD_WAN = {  # model, wan2.5 and earlier: label of a new file
+    "wan2.5-t2i-preview": "Wan 2.5 Text to Image Preview", "wan2.5-i2i-preview": "Wan 2.5 Image Edit Preview",
+    "wan2.2-t2i-flash": "Wan 2.2 Text to Image Flash", "wan2.2-t2i-plus": "Wan 2.2 Text to Image Plus",
+    "wan2.1-t2i-plus": "Wan 2.1 Text to Image Plus", "wan2.1-t2i-turbo": "Wan 2.1 Text to Image Turbo",
+    "wanx2.1-t2i-plus": "Wanx 2.1 Text to Image Plus", "wanx2.1-t2i-turbo": "Wanx 2.1 Text to Image Turbo",
+    "wanx2.0-t2i-turbo": "Wanx 2.0 Text to Image Turbo",
+}
+OLD_SIZES = [("1024*1024", "1024×1024 (1:1)"), ("1440*1440", "1440×1440 (1:1)"), ("960*1280", "960×1280 (3:4)"),
+             ("1280*960", "1280×960 (4:3)"), ("720*1280", "720×1280 (9:16)"), ("1280*720", "1280×720 (16:9)")]
+I2I_SIZES = [("auto", "Auto"), ("1280*1280", "1280×1280 (1:1)"), ("1024*1024", "1024×1024 (1:1)"),
+             ("800*1200", "800×1200 (2:3)"), ("1200*800", "1200×800 (3:2)"), ("960*1280", "960×1280 (3:4)"),
+             ("1280*960", "1280×960 (4:3)"), ("720*1280", "720×1280 (9:16)"), ("1280*720", "1280×720 (16:9)"),
+             ("1344*576", "1344×576 (21:9)")]
 
 
 def fetch(docs, page):
@@ -52,9 +65,10 @@ def find(pattern, text, what):
     return m
 
 
-def regions_of(docs, model, slug):
-    tabs = re.search(r"<Tabs>(.*?)</Tabs>", fetch(docs, slug), re.S)
-    titles = re.findall(r'<Tab title="([^"]+)">', tabs.group(1)) if tabs else []
+def regions_of(docs, model, slug, every=False):
+    blocks = re.findall(r"<Tabs>(.*?)</Tabs>", fetch(docs, slug), re.S)
+    # The older Wan pages leave a region out of one block and name it in another.
+    titles = re.findall(r'<Tab title="([^"]+)">', "".join(blocks if every else blocks[:1]))
     if not titles or any(t not in TITLES for t in titles):
         sys.exit(f"{model}: cannot read its regions from the page: {titles}")
     return {TITLES[t] for t in titles}
@@ -71,6 +85,16 @@ def read_wan(docs, listing):
                     fetch(docs, "wan-image-generation-api-reference"), "how many pictures Wan 2.6 takes").group(1),
     }
     return {model: regions_of(docs, model, slug) for model, slug in pages}, most
+
+
+def read_old(docs, listing):
+    pages = [(model, slug) for model, slug in re.findall(r"\[(wanx?2\.[\w.\-]+)\]\(/help/en/model-studio/([\w\-]+)\)", listing)
+             if model in OLD_WAN]
+    most = None
+    if any(model == "wan2.5-i2i-preview" for model, _ in pages):
+        most = find(r"cannot exceed (\d+)", fetch(docs, "wan2-5-image-edit-api-reference"),
+                    "how many pictures Wan 2.5 takes").group(1)
+    return {model: regions_of(docs, model, slug, every=True) for model, slug in pages}, most
 
 
 def read_all(docs):
@@ -90,7 +114,7 @@ def read_all(docs):
         "agent": find(r"Qwen-Image ([\d.]+) defaults to `agent`", ref, "who defaults to agent").group(1),
     }
     models = {model: regions_of(docs, model, slug) for model, slug in pages}
-    return models, rules, *read_wan(docs, listing)
+    return models, rules, *read_wan(docs, listing), *read_old(docs, listing)
 
 
 def q(s):
@@ -119,7 +143,7 @@ SEED = '[params.seed]\nlabel = "Seed"\ntype = "integer"\nmin = 0\nmax = 21474836
 
 def address_params(regions):
     offered = [r for r in REGIONS if r in regions]
-    default = "eu-central-1" if "eu-central-1" in offered else "ap-southeast-1"
+    default = next(r for r in ("eu-central-1", "ap-southeast-1", "cn-beijing") if r in offered)
     opts = "".join(f'  {{ value = "{r}", label = "{REGIONS[r]}" }},\n' for r in offered)
     return [f'[params.region]\nlabel = "Region"\ntype = "select"\ndefault = "{default}"\noptions = [\n{opts}]\n'
             'note = "The region your workspace and API key belong to."\n',
@@ -150,6 +174,27 @@ def render_wan(model, regions, most, label, description):
         parts.append(boolean("prompt_extend", "Prompt extend", "true", "Let Alibaba rewrite the words before drawing."))
     else:
         parts.append(boolean("thinking_mode", "Thinking mode", "true", "Let the model reason before drawing."))
+    parts.append(boolean("watermark", "Watermark", "false", "Add a watermark."))
+    parts.append(SEED)
+    return "\n".join(parts + address_params(regions))
+
+
+def render_old(model, regions, most, label, description):
+    label = label or OLD_WAN[model]
+    edits = model == "wan2.5-i2i-preview"
+    if not description:
+        what = f"edits from 1 to {most} pictures" if edits else "pictures from words"
+        description = f"{label}: {what}, through Alibaba Cloud Model Studio."
+    parts = [header(model, label, description) + (f"max_images = {most}\n" if edits else "")]
+    if edits:
+        parts.append(size_param("auto", I2I_SIZES, "Auto: the last picture's shape."))
+    elif model.startswith("wan2.5"):
+        parts.append(size_param("1280*1280", T2I_SIZES, "Output size."))
+    else:
+        parts.append(size_param("1024*1024", OLD_SIZES, "Output size."))
+    parts.append('[params.n]\nlabel = "Pictures"\ntype = "integer"\ndefault = 1\nmin = 1\nmax = 4\n')
+    parts.append('[params.negative_prompt]\nlabel = "Negative prompt"\ntype = "text"\nnote = "What the picture should not show."\n')
+    parts.append(boolean("prompt_extend", "Prompt extend", "true", "Let Alibaba rewrite the words before drawing."))
     parts.append(boolean("watermark", "Watermark", "false", "Add a watermark."))
     parts.append(SEED)
     return "\n".join(parts + address_params(regions))
@@ -186,7 +231,7 @@ def render(model, regions, rules, label, description):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
-    models, rules, wan, most = read_all(ap.parse_args().docs)
+    models, rules, wan, most, old_wan, old_most = read_all(ap.parse_args().docs)
     made = {}
     for model, regions in models.items():
         old = OUT / f"{model}.toml"
@@ -196,10 +241,14 @@ def main():
         old = OUT / f"{model}.toml"
         kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
         made[old] = render_wan(model, regions, most, kept.get("label"), kept.get("description"))
+    for model, regions in old_wan.items():
+        old = OUT / f"{model}.toml"
+        kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+        made[old] = render_old(model, regions, old_most, kept.get("label"), kept.get("description"))
     for stale in OUT.glob("qwen-image-*.toml"):
         if stale not in made:
             stale.unlink()
-    for model in WAN.keys() - wan.keys():
+    for model in (WAN.keys() - wan.keys()) | (OLD_WAN.keys() - old_wan.keys()):
         (OUT / f"{model}.toml").unlink(missing_ok=True)
         (ENGINE / "profiles" / "standby" / "IMG" / f"{model}.yaml").unlink(missing_ok=True)
     for path, text in made.items():
