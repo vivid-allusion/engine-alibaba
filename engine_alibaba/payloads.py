@@ -72,7 +72,7 @@ def build_input(
         ratio = parameters.pop("ratio", "16:9")
         tier = parameters.pop("resolution", "720P")
         parameters["size"] = _PIXVERSE_SIZES[tier][_PIXVERSE_RATIOS.index(ratio)]
-    elif spec.model == "wan2.6-t2v":
+    elif spec.model in ("wan2.6-t2v", "wan2.6-r2v", "wan2.6-r2v-flash"):
         ratio = parameters.pop("ratio", "16:9")
         parameters["size"] = _WAN26_SIZES[parameters.pop("resolution", "1080P")][_WAN26_RATIOS.index(ratio)]
     elif spec.model in ("pixverse/pixverse-v7-t2v", "pixverse/pixverse-v6-max-t2v"):
@@ -157,6 +157,9 @@ def build_input(
     inputs: dict[str, Any] = {}
     if prompt and not spec.prompt_never:
         inputs[PROMPT_KEY] = prompt
+    if spec.model.startswith("wan2.6-r2v"):
+        inputs["reference_urls"] = [entry["url"] for entry in media]
+        media = []
     if media and spec.model in ("wan2.6-t2v", "wan2.7-t2v"):
         inputs["audio_url"] = media.pop()["url"]
     if media:
@@ -368,6 +371,9 @@ _WAN26_SIZES = {
 }
 
 
+_R2V = ("wan2.6-r2v", "wan2.6-r2v-flash", "wan2.7-r2v")
+
+
 def _pixverse_media(model: str, item: InputFile) -> list[dict]:
     kind = model.rsplit("-", 1)[1]
     if model in ("pixverse/pixverse-v7-r2v", "pixverse/pixverse-v6-r2v-omni"):
@@ -465,7 +471,7 @@ def _media(model: str, item: InputFile) -> list[dict]:
         return _pixverse_media(model, item)
     if model.startswith("happyhorse-"):
         return _happyhorse_media(model, item)
-    if model == "wan2.7-r2v":
+    if model in _R2V:
         media = [{"type": "reference_image", "url": url} for url in item.reference_urls]
     elif len(item.reference_urls) > 2:
         raise EngineError(
@@ -494,7 +500,7 @@ def _media(model: str, item: InputFile) -> list[dict]:
             raise EngineError(f"{model} needs a picture or a video, and {item.path.name} has neither")
         if kinds.count("first_clip") > 1:
             raise EngineError(f"{model} continues one video, and {item.path.name} has more")
-    if model == "wan2.7-r2v":
+    if model in _R2V:
         order = {"first_frame": 0, "reference_image": 1, "reference_video": 2}
         media.sort(key=lambda entry: order.get(entry["type"], len(order)))
         count = sum(entry["type"] in ("reference_image", "reference_video") for entry in media)

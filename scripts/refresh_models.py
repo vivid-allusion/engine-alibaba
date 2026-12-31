@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video and Wan 3.0 video TOMLs from Alibaba's lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video, Wan 2.6 reference-to-video and Wan 3.0 video TOMLs from Alibaba's lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -405,13 +405,20 @@ def read_wan21(docs, these=WAN21):
 
 
 def read_wan26(docs):
-    slug = dict(re.findall(r"\[(wan2\.6-t2v)\]\(/help/en/model-studio/([\w\-]+)\)", fetch(docs, "model-list-video-generation")))
-    if not slug:
-        return {}
-    guide = fetch(docs, "text-to-video-guide")
-    least, most = find(r"wan2\.6-t2v(?:(?!wan2\.)[\s\S]){0,800}?Video duration: \\\[(\d+)s, (\d+)s]", guide, "wan2.6-t2v's duration").groups()
-    tiers = find(r"wan2\.6-t2v(?:(?!wan2\.)[\s\S]){0,800}?Resolution options: ([\w, ]+)", guide, "wan2.6-t2v's resolutions").group(1)
-    return {"wan2.6-t2v": (regions_of(docs, "wan2.6-t2v", slug["wan2.6-t2v"]), re.findall(r"\d+P", tiers), least, most)}
+    slug = dict(re.findall(r"\[(wan2\.6-(?:t2v|r2v(?:-flash)?))\]\(/help/en/model-studio/([\w\-]+)\)", fetch(docs, "model-list-video-generation")))
+    wan26 = {}
+    if "wan2.6-t2v" in slug:
+        guide = fetch(docs, "text-to-video-guide")
+        least, most = find(r"wan2\.6-t2v(?:(?!wan2\.)[\s\S]){0,800}?Video duration: \\\[(\d+)s, (\d+)s]", guide, "wan2.6-t2v's duration").groups()
+        tiers = find(r"wan2\.6-t2v(?:(?!wan2\.)[\s\S]){0,800}?Resolution options: ([\w, ]+)", guide, "wan2.6-t2v's resolutions").group(1)
+        wan26["wan2.6-t2v"] = regions_of(docs, "wan2.6-t2v", slug["wan2.6-t2v"]), re.findall(r"\d+P", tiers), least, most
+    for model in ("wan2.6-r2v", "wan2.6-r2v-flash"):
+        if model in slug:  # no page gives the length: 2 to 10 seconds is fixed here
+            tiers = dict.fromkeys(re.findall(r"Video Generation \((\d+P)", fetch(docs, slug[model])))
+            if not tiers:
+                sys.exit(f"The page for {model} has no price table; nothing changed")
+            wan26[model] = regions_of(docs, model, slug[model]), list(tiers), "2", "10"
+    return wan26
 
 
 def unsaved(read, docs):
@@ -811,19 +818,26 @@ def render_wan21(model, regions, sizes, res, durations, default, label, descript
 
 
 def render_wan26(model, regions, res, least, most, label, description):
-    label = label or "Wan 2.6 Text to Video"
-    description = description or "Wan 2.6 video from words, with an optional sound, through Alibaba Cloud Model Studio."
+    r2v = "r2v" in model
+    label = label or ("Wan 2.6 Reference to Video" + (" Flash" if model.endswith("flash") else "") if r2v else "Wan 2.6 Text to Video")
+    description = description or ("Wan 2.6 video from reference pictures and videos, through Alibaba Cloud Model Studio." if r2v
+                                  else "Wan 2.6 video from words, with an optional sound, through Alibaba Cloud Model Studio.")
     head = (header(model, label, description)
             .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"'))
-    parts = [head + 'slots = ["reference_audio"]\nmedia_lists = ["reference_audio"]\nduration_param_name = "duration"\n',
-             select("resolution", "Resolution", "1080P", [(v, v) for v in res], "Output resolution."),
+    slots = '["reference_image", "reference_video"]' if r2v else '["reference_audio"]'
+    parts = [head + f'slots = {slots}\nmedia_lists = {slots}\nduration_param_name = "duration"\n',
+             select("resolution", "Resolution", "1080P" if "1080P" in res else res[0], [(v, v) for v in res], "Output resolution."),
              select("ratio", "Aspect ratio", "16:9", [(v, v) for v in WAN26_RATIOS]),
              f'[params.duration]\nlabel = "Duration"\ntype = "integer"\ndefault = 5\nmin = {least}\nmax = {most}\nnote = "Seconds."\n',
              select("shot_type", "Shots", "single", [("single", "Single shot"), ("multi", "Several shots")],
-                    "Several shots needs prompt rewriting on."),
-             boolean("prompt_extend", "Prompt rewriting", "true", "Let Alibaba rewrite the prompt before generating."),
-             boolean("watermark", "Watermark", "false", "Add a watermark."), SEED,
-             '[params.negative_prompt]\nlabel = "Negative prompt"\ntype = "text"\nnote = "What the video should not show."\n']
+                    None if r2v else "Several shots needs prompt rewriting on.")]
+    if model.endswith("flash"):  # its page prices a silent video
+        parts.append(boolean("audio", "Sound", "true", "Make the video with sound."))
+    if not r2v:
+        parts.append(boolean("prompt_extend", "Prompt rewriting", "true", "Let Alibaba rewrite the prompt before generating."))
+    parts += [boolean("watermark", "Watermark", "false", "Add a watermark."), SEED]
+    if not r2v:
+        parts.append('[params.negative_prompt]\nlabel = "Negative prompt"\ntype = "text"\nnote = "What the video should not show."\n')
     return "\n".join(parts + address_params(regions))
 
 
@@ -977,7 +991,7 @@ def main():
                 made[old] = render_wan21(model, *read[model], kept.get("label"), kept.get("description"))
             else:
                 old.unlink(missing_ok=True)
-    for model in ("wan2.6-t2v",) if wan26 is not None else ():
+    for model in ("wan2.6-t2v", "wan2.6-r2v", "wan2.6-r2v-flash") if wan26 is not None else ():
         old = ENGINE / "endpoints" / "VID-Models" / f"{model}.toml"
         if model in wan26:
             kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
