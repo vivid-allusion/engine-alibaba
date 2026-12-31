@@ -82,8 +82,8 @@ def await_job(
 
 
 def output_urls(record: dict) -> list[str]:
-    """The pictures of a picture answer; else the video, then the last-frame picture when
-    ``return_last_frame`` asked for it."""
+    """The pictures of a picture answer; else the video, then Kling's watermarked copy and the
+    last-frame picture when ``watermark`` and ``return_last_frame`` asked for them."""
     if isinstance(record.get("results"), dict):  # Wan speech to video
         record = record["results"]
     if record.get("choices"):
@@ -104,4 +104,4 @@ def output_urls(record: dict) -> list[str]:
         return [record["output_video_url"]]
     if not record.get("video_url"):
         return []
-    return [str(record[key]) for key in ("video_url", "last_frame_url") if record.get(key)]
+    return [str(record[key]) for key in ("video_url", "watermark_video_url", "last_frame_url") if record.get(key)]

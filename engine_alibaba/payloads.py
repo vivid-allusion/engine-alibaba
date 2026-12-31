@@ -134,6 +134,8 @@ def build_input(
         return _vidu_image_body(spec, parameters, prompt, item), warnings
     if spec.model == "kling/kling-v4-long-image-generation":
         return _kling_long_body(spec, parameters, prompt, item), warnings
+    if spec.model in ("kling/kling-v3-video-generation", "kling/kling-v3-omni-video-generation"):
+        return _kling_video_body(spec, parameters, prompt, item), warnings
     if spec.model in ("kling/kling-v4-image-generation", "kling/kling-v3-image-generation",
                       "kling/kling-v3-omni-image-generation"):
         if spec.model == "kling/kling-v3-image-generation" and len(item.reference_urls) > 1:
@@ -421,6 +423,44 @@ def _kling_long_body(spec: EndpointSpec, parameters: dict, prompt: str, item: In
         parameters.pop("length", None)
     content = [{"text": prompt}, *images]
     return {"input": {"messages": [{"role": "user", "content": content}]}, "parameters": parameters}
+
+
+def _kling_video_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
+    slots = {slot: urls for slot, urls in (item.references or {}).items() if urls}
+    for slot in slots:
+        if slot not in spec.slots:
+            raise EngineError(f"{spec.model} takes no {slot}: {item.path.name}")
+    frames, pictures, clips = item.reference_urls, slots.get("reference_image", []), slots.get("reference_video", [])
+    if len(frames) > 2:
+        raise EngineError(f"{spec.model} takes at most 2 plain pictures, the first and last frame; {item.path.name} has {len(frames)}")
+    if frames and pictures:
+        raise EngineError(f"{spec.model} takes frames or reference pictures, not both: {item.path.name}")
+    most = 4 if clips else 7
+    if len(pictures) > most:
+        raise EngineError(f"{spec.model} takes at most {most} reference_image{' with a video' if clips else ''}; {item.path.name} has {len(pictures)}")
+    if clips:
+        if len(clips) > 1:
+            raise EngineError(f"{spec.model} takes 1 reference_video; {item.path.name} has {len(clips)}")
+        if len(frames) > 1:
+            raise EngineError(f"{spec.model} takes a first frame but no last frame with a reference_video: {item.path.name}")
+        if parameters.get("audio"):
+            raise EngineError(f"{spec.model} makes no sound with a reference_video: turn audio off for {item.path.name}")
+        if not 3 <= parameters.get("duration", 5) <= 10:
+            raise EngineError(f"{spec.model} makes 3 to 10 seconds with a reference_video, not {parameters['duration']}: {item.path.name}")
+    # Alibaba requires a ratio for words and for references.
+    parameters.setdefault("aspect_ratio", "16:9")
+    inputs: dict[str, Any] = {"prompt": prompt}
+    if "negative_prompt" in parameters:
+        inputs["negative_prompt"] = parameters.pop("negative_prompt")
+        if len(inputs["negative_prompt"]) > 2500:
+            raise EngineError(f"{spec.model} negative_prompt takes at most 2500 characters; it has {len(inputs['negative_prompt'])}")
+    if parameters.pop("multi_shot", False):
+        inputs.update(multi_shot=True, shot_type="intelligence")
+    media = [{"type": kind, "url": url} for kind, url in zip(("first_frame", "last_frame"), frames)]
+    media += [{"type": "refer", "url": url} for url in pictures] + [{"type": "feature", "url": url} for url in clips]
+    if media:
+        inputs["media"] = media
+    return {"input": inputs, "parameters": parameters}
 
 
 # What each HappyHorse model takes, as {media type: (fewest, most)}, and the type a plain picture is.

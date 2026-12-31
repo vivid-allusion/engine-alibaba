@@ -1,0 +1,85 @@
+id = "kling-v3-omni-video-generation"
+label = "Kling v3 Omni Video"
+category = "VID"
+platform = "alibaba"
+endpoint = "kling/kling-v3-omni-video-generation"
+description = "Kling v3 Omni Video: video from words, a first and last frame, reference pictures or a reference video, through Alibaba Cloud Model Studio (Beijing only)."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "video"
+prompt = "required"
+image_url_param = "image_urls"
+slots = ["reference_image", "reference_video"]
+media_lists = ["image_urls", "reference_image", "reference_video"]
+duration_param_name = "duration"
+max_prompt = 2500
+
+[params.mode]
+label = "Mode"
+type = "select"
+default = "pro"
+options = [
+  { value = "pro", label = "pro (1080P)" },
+  { value = "std", label = "std (720P)" },
+  { value = "4k", label = "4k (4K)" },
+]
+
+[params.aspect_ratio]
+label = "Aspect ratio"
+type = "select"
+default = "16:9"
+options = [
+  { value = "16:9", label = "16:9" },
+  { value = "9:16", label = "9:16" },
+  { value = "1:1", label = "1:1" },
+]
+note = "A first frame sets the shape itself."
+
+[params.duration]
+label = "Duration"
+type = "integer"
+default = 5
+min = 3
+max = 15
+note = "Seconds. At most 10 with a reference video."
+
+[params.audio]
+label = "Audio"
+type = "boolean"
+default = false
+note = "Generate sound with the video. Not with a reference video."
+
+[params.watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Also save a copy with a watermark."
+
+[params.multi_shot]
+label = "Multi-shot"
+type = "boolean"
+default = false
+note = "Several shots, planned by the model."
+
+[params.negative_prompt]
+label = "Negative prompt"
+type = "text"
+max_length = 2500
+note = "What the video should not show."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "cn-beijing"
+options = [
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

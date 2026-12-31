@@ -60,6 +60,9 @@ KLING = {  # model: label of a new file
     "kling-v4-image-generation": "Kling v4 Image", "kling-v4-long-image-generation": "Kling v4 Long Image",
     "kling-v3-image-generation": "Kling v3 Image", "kling-v3-omni-image-generation": "Kling v3 Omni Image",
 }
+KLING_VIDEO = {  # model: label of a new file
+    "kling-v3-video-generation": "Kling v3 Video", "kling-v3-omni-video-generation": "Kling v3 Omni Video",
+}
 VIDU = {  # model: label of a new file
     "vidu-image": "Vidu Image", "vidu-image-pro": "Vidu Image Pro", "vidu-image-lite": "Vidu Image Lite",
     "viduq2-fast": "Vidu Q2 Fast Image", "viduq2-pro": "Vidu Q2 Pro Image", "viduq3-fast": "Vidu Q3 Fast Image",
@@ -210,6 +213,17 @@ def read_kling(docs):
         kling[model] = (regions, choice("aspect_ratio", model), choice("resolution", model),
                         int(find(r"1～(\d+)", bullet("n", model), "n").group(1)), series)
     return kling
+
+
+def read_kling_video(docs):
+    pages = dict(re.findall(r"\[kling/([\w.\-]+)\]\(/zh/model-studio/([\w\-]+)\)", fetch(docs, "model-list-video-generation", zh=True)))
+    if not pages:
+        sys.exit("The China video list has no Kling entry; nothing changed")
+    ref = fetch(docs, "kling-video-generation-api-reference", zh=True)
+    modes, mode = find(r"- \*\*3\.0 系列\*\*：(默认 `(\w+)`[^\n]*)", ref, "Kling 3.0's modes").groups()
+    duration = find(r"- \*\*3\.0 系列\*\*：(\d+)～(\d+) 秒，默认 (\d+) 秒", ref, "Kling 3.0's duration").groups()
+    return {model: (regions_of(docs, model, pages[model], zh=True), re.findall(r"`(\w+)`（(\w+)）", modes), mode, duration)
+            for model in KLING_VIDEO if model in pages}
 
 
 def read_vidu(docs, english):
@@ -777,6 +791,29 @@ def render_kling(model, spec, label, description):
     return "\n".join(parts + [region, workspace])
 
 
+def render_kling_video(model, regions, modes, mode, duration, label, description):
+    omni = "omni" in model
+    label = label or KLING_VIDEO[model]
+    source = "words, a first and last frame, reference pictures or a reference video" if omni else "words or from a first and last frame"
+    description = description or f"{label}: video from {source}, through Alibaba Cloud Model Studio (Beijing only)."
+    low, high, default = duration
+    slots = '"reference_image", "reference_video"'
+    parts = [header(model, label, description, f"kling/{model}")
+             .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')
+             + 'image_url_param = "image_urls"\n'
+             + (f'slots = [{slots}]\nmedia_lists = ["image_urls", {slots}]\n' if omni else 'media_lists = ["image_urls"]\n')
+             + 'duration_param_name = "duration"\nmax_prompt = 2500\n',
+             select("mode", "Mode", mode, [(v, f"{v} ({size})") for v, size in modes]),
+             select("aspect_ratio", "Aspect ratio", "16:9", [(v, v) for v in ("16:9", "9:16", "1:1")], "A first frame sets the shape itself."),
+             f'[params.duration]\nlabel = "Duration"\ntype = "integer"\ndefault = {default}\nmin = {low}\nmax = {high}\n'
+             f'note = "Seconds.{" At most 10 with a reference video." if omni else ""}"\n',
+             boolean("audio", "Audio", "false", "Generate sound with the video." + (" Not with a reference video." if omni else "")),
+             boolean("watermark", "Watermark", "false", "Also save a copy with a watermark."),
+             boolean("multi_shot", "Multi-shot", "false", "Several shots, planned by the model."),
+             '[params.negative_prompt]\nlabel = "Negative prompt"\ntype = "text"\nmax_length = 2500\nnote = "What the video should not show."\n']
+    return "\n".join(parts + address_params(regions))
+
+
 def render_vidu(model, regions, sizes, label, description):
     label = label or VIDU[model]
     description = description or f"{label}: pictures from words and from up to 14 pictures, through Alibaba Cloud Model Studio."
@@ -1304,6 +1341,7 @@ def main():
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
     models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse, pixverse_zh, vidu_i2v, vidu_r2v, wan3, lipsync, motioncontrol, upscale, wan21, wan26, wan22_i2v, wan25_t2v, wan25_i2v, wan22_s2v, animate, videoretalk, cosyvoice = read_all(ap.parse_args().docs)
     made = {}
+    kling_video = unsaved(read_kling_video, ap.parse_args().docs)
     style = unsaved(read_style, ap.parse_args().docs)
     vidu_startend = unsaved(read_vidu_startend, ap.parse_args().docs)
     made.update(render_wan27_video(unsaved(read_wan27_video, ap.parse_args().docs)))
@@ -1362,6 +1400,13 @@ def main():
         old = OUT / f"{model}.toml"
         kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
         made[old] = render_kling(model, spec, kept.get("label"), kept.get("description"))
+    for model in KLING_VIDEO if kling_video is not None else ():
+        old = ENGINE / "endpoints" / "VID-Models" / f"{model}.toml"
+        if model in kling_video:
+            kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+            made[old] = render_kling_video(model, *kling_video[model], kept.get("label"), kept.get("description"))
+        else:
+            old.unlink(missing_ok=True)
     for model, spec in vidu.items():
         old = OUT / f"{model}-reference2image.toml"
         kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
