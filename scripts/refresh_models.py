@@ -406,7 +406,10 @@ def read_wan22_s2v(docs):
     if not page:
         return ()
     res = find(r"Valid values: (\d+P and \d+P)\. Default value: (\d+P)", fetch(docs, "wan-s2v-api"), "the speech-to-video resolutions")
-    return regions_of(docs, "wan2.2-s2v", page.group(1)), res.group(1).split(" and "), res.group(2)
+    detect = re.search(r"\[wan2\.2-s2v-detect\]\(/help/en/model-studio/[\w\-]+\)", fetch(docs, "model-list-video-generation")) is not None
+    if detect:
+        find(r"api/v1/services/aigc/image2video/face-detect", fetch(docs, "wan-s2v-detect-api"), "the picture check's face-detect address")
+    return regions_of(docs, "wan2.2-s2v", page.group(1)), res.group(1).split(" and "), res.group(2), detect
 
 
 def read_animate(docs):
@@ -873,7 +876,7 @@ def render_wan25_i2v(regions, res, res_default, durations, duration, most, label
     return "\n".join(parts + address_params(regions))
 
 
-def render_wan22_s2v(regions, res, res_default, label, description):
+def render_wan22_s2v(regions, res, res_default, detect, label, description):
     label = label or "Wan 2.2 Speech to Video"
     description = description or f"{label}: a talking or singing video from one picture of a person and one sound, through Alibaba Cloud Model Studio (Beijing only)."
     parts = [header("wan2.2-s2v", label, description)
@@ -881,6 +884,8 @@ def render_wan22_s2v(regions, res, res_default, label, description):
              .replace('prompt = "required"', 'prompt = "none"')
              + 'slots = ["reference_image", "reference_audio"]\n',
              select("resolution", "Resolution", res_default, [(v, v) for v in res], "Output resolution.")]
+    if detect:
+        parts.append(boolean("check_picture", "Check picture", "true", "Let Alibaba check the picture first."))
     return "\n".join(parts + address_params(regions))
 
 

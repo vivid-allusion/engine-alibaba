@@ -23,6 +23,12 @@ options = [
 ]
 note = "Output resolution."
 
+[params.check_picture]
+label = "Check picture"
+type = "boolean"
+default = true
+note = "Let Alibaba check the picture first."
+
 [params.region]
 label = "Region"
 type = "select"

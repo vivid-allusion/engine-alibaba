@@ -38,6 +38,7 @@ DEFAULT_TASK_TIMEOUT = 3600.0
 
 SUBMIT_PATH = "api/v1/services/aigc/video-generation/video-synthesis"
 KF2V_PATH = "api/v1/services/aigc/image2video/video-synthesis"
+DETECT_PATH = "api/v1/services/aigc/image2video/face-detect"
 STATUS_PATH = "api/v1/tasks/{id}"
 UPLOAD_PATH = "api/v1/uploads"
 IMAGE_TASK_PATH = "api/v1/services/aigc/image-generation/generation"
@@ -134,10 +135,14 @@ class Engine:
         self._emit(f"{prefix} 📝 Markdown: {item.path.name}")
 
         api_payload: dict | None = None
+        check_picture = spec.model == "wan2.2-s2v" and params.pop("check_picture", True)
         try:
             api_payload, warnings = build_input(self._profile, spec, params, prompt, item)
             for warning in warnings:
                 self._emit(f"{prefix} ⚠️  {warning}", level="warning")
+
+            if check_picture:
+                self._check_picture(api_payload["input"]["image_url"], prefix)
 
             for holder, key in _addresses(api_payload["input"]):
                 if not holder[key].startswith(REMOTE_PREFIXES):
@@ -216,6 +221,19 @@ class Engine:
         self._emit(f"{prefix} ⬆️  Uploading {Path(ref).name}...")
         policy = self._make_request(prefix)("GET", UPLOAD_PATH, params={"action": "getPolicy", "model": model})
         return self._client().upload(policy.get("data") or {}, ref)
+
+    def _check_picture(self, picture: str, prefix: str) -> None:
+        """Alibaba's own check of a speech-to-video picture; it answers at once and costs a fraction of a cent."""
+        headers = {}
+        if not picture.startswith(REMOTE_PREFIXES):
+            picture = self._upload("wan2.2-s2v-detect", picture, prefix)
+            headers["X-DashScope-OssResourceResolve"] = "enable"
+        data = self._make_request(prefix, retries=0)(
+            "POST", DETECT_PATH, {"model": "wan2.2-s2v-detect", "input": {"image_url": picture}}, headers=headers)
+        output = data.get("output") or {}
+        if output.get("check_pass") is not True:
+            why = " (no person found)" if output.get("humanoid") is False else ""
+            raise EngineError(f"Alibaba's check refused the picture{why}")
 
     def _generate_images(self, payload: dict, prefix: str, spec: EndpointSpec) -> list[str]:
         """The picture models answer in the same call. A resent call can be billed again."""
