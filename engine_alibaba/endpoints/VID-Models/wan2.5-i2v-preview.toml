@@ -1,0 +1,78 @@
+id = "wan2.5-i2v-preview"
+label = "Wan 2.5 Image to Video Preview"
+category = "VID"
+platform = "alibaba"
+endpoint = "wan2.5-i2v-preview"
+description = "Wan 2.5 Image to Video Preview: video from one picture, with an optional sound, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "video"
+prompt = "optional"
+image_url_param = "image_urls"
+slots = ["first_frame", "reference_audio"]
+media_lists = ["image_urls", "reference_audio"]
+duration_param_name = "duration"
+max_prompt = 1500
+
+[params.resolution]
+label = "Resolution"
+type = "select"
+default = "1080P"
+options = [
+  { value = "480P", label = "480P" },
+  { value = "720P", label = "720P" },
+  { value = "1080P", label = "1080P" },
+]
+note = "Output resolution."
+
+[params.duration]
+label = "Duration"
+type = "select"
+default = "5"
+options = [
+  { value = "5", label = "5" },
+  { value = "10", label = "10" },
+]
+note = "Seconds."
+
+[params.negative_prompt]
+label = "Negative prompt"
+type = "text"
+note = "What the video should not show."
+
+[params.prompt_extend]
+label = "Prompt extend"
+type = "boolean"
+default = true
+note = "Let Alibaba rewrite the words before filming."
+
+[params.watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Add a watermark."
+
+[params.seed]
+label = "Seed"
+type = "integer"
+min = 0
+max = 2147483647
+note = "Random when empty."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "ap-southeast-1"
+options = [
+  { value = "ap-southeast-1", label = "Singapore" },
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

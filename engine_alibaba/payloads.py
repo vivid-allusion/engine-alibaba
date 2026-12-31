@@ -139,6 +139,8 @@ def build_input(
         return _upscale_body(spec, parameters, item), warnings
     if re.match(r"wanx?2\.[12]-(t2v|i2v|kf2v)-", spec.model):
         return _wan21_video_body(spec, parameters, prompt, item), warnings
+    if spec.model == "wan2.5-i2v-preview":
+        return _wan25_i2v_body(spec, parameters, prompt, item), warnings
 
     media = _media(spec.model, item)
     task = parameters.get("reference_task_type")
@@ -444,6 +446,29 @@ def _wan21_video_body(spec: EndpointSpec, parameters: dict, prompt: str, item: I
     inputs: dict[str, Any] = dict(zip(fields, pictures))
     if prompt:
         inputs[PROMPT_KEY] = prompt
+    if "negative_prompt" in parameters:
+        inputs["negative_prompt"] = parameters.pop("negative_prompt")
+    if "duration" in parameters:
+        parameters["duration"] = _to_int(parameters["duration"])
+    return {"input": inputs, "parameters": parameters}
+
+
+def _wan25_i2v_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
+    slots = dict(item.references or {})
+    pictures = [*item.reference_urls, *slots.pop("first_frame", [])]
+    sounds = slots.pop("reference_audio", [])
+    kinds = [mimetypes.guess_type(url.split("?")[0])[0] or "" for url in pictures]
+    if any(slots.values()) or any(kind.startswith("video/") for kind in kinds):
+        raise EngineError(f"{spec.model} takes one picture and a sound only: remove the other media from {item.path.name}")
+    if len(pictures) != 1:
+        raise EngineError(f"{spec.model} takes 1 picture; {item.path.name} has {len(pictures)}")
+    if len(sounds) > 1:
+        raise EngineError(f"{spec.model} takes at most 1 reference_audio; {item.path.name} has {len(sounds)}")
+    inputs: dict[str, Any] = {"img_url": pictures[0]}
+    if prompt:
+        inputs[PROMPT_KEY] = prompt
+    if sounds:
+        inputs["audio_url"] = sounds[0]
     if "negative_prompt" in parameters:
         inputs["negative_prompt"] = parameters.pop("negative_prompt")
     if "duration" in parameters:
