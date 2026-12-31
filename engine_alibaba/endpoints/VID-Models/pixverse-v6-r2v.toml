@@ -3,7 +3,7 @@ label = "PixVerse v6 Reference to Video"
 category = "VID"
 platform = "alibaba"
 endpoint = "pixverse/pixverse-v6-r2v"
-description = "PixVerse v6 video from one to seven reference pictures through Alibaba Cloud Model Studio (Singapore only)."
+description = "PixVerse v6 video from one to seven reference pictures through Alibaba Cloud Model Studio."
 
 [pricing]
 note = "unset — take the price from the provider's own pricing page before shipping"
@@ -75,8 +75,9 @@ type = "select"
 default = "ap-southeast-1"
 options = [
   { value = "ap-southeast-1", label = "Singapore" },
+  { value = "cn-beijing", label = "China (Beijing)" },
 ]
-note = "PixVerse runs in Singapore only."
+note = "The region your workspace and API key belong to."
 
 [params.workspace_id]
 label = "Workspace ID"

@@ -1,9 +1,9 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation and picture-erase TOMLs from Alibaba's picture lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase and PixVerse v6 video TOMLs from Alibaba's lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
 
-Nothing is written unless every page was read and the lists name a Qwen-Image, a Wan 2.7/2.6, a Kling and a Vidu model.
+Nothing is written unless every page was read and the lists name a Qwen-Image, a Wan 2.7/2.6, a Kling and a Vidu model, and the video lists a PixVerse v6 model.
 """
 import argparse
 import json
@@ -59,6 +59,12 @@ KLING = {  # model: label of a new file
 VIDU = {  # model: label of a new file
     "vidu-image": "Vidu Image", "vidu-image-pro": "Vidu Image Pro", "vidu-image-lite": "Vidu Image Lite",
     "viduq2-fast": "Vidu Q2 Fast Image", "viduq2-pro": "Vidu Q2 Pro Image", "viduq3-fast": "Vidu Q3 Fast Image",
+}
+PIXVERSE = {  # kind: reference page, extra [general] lines
+    "t2v": ("pixverse-text-to-video-api-reference", ""),
+    "it2v": ("pixverse-image-to-video-api-reference", 'image_url_param = "image_urls"\nmedia_lists = ["image_urls"]\n'),
+    "kf2v": ("pixverse-keyframe-to-video-api-reference", 'image_url_param = "image_urls"\nmedia_lists = ["image_urls"]\n'),
+    "r2v": ("pixverse-reference-to-video-api-reference", 'slots = ["reference_image"]\nmedia_lists = ["reference_image"]\n'),
 }
 LONG_LABELS = {"webpage": "Web page", "ecommerce": "Shop page", "short": "Short", "medium": "Medium", "long": "Long"}
 
@@ -251,6 +257,23 @@ def read_erase(docs):
     return regions_of(docs, "image-erase-completion", "image-erase-completion"), switches
 
 
+def read_pixverse(docs):
+    pixverse = {}
+    for zh in (False, True):
+        listing = fetch(docs, "model-list-video-generation", zh=zh)
+        for kind, (page, _) in PIXVERSE.items():
+            model = f"pixverse-v6-{kind}"
+            if not re.search(rf"\[pixverse/{model}\]\(", listing):
+                continue
+            ref = fetch(docs, page, zh=zh)
+            top = int(find(rf"pixverse/{model}[:：][^\n]*?\\\[1, (\d+)]", ref, f"{model}'s duration").group(1))
+            regions, most = pixverse.get(kind, (set(), 0))
+            pixverse[kind] = regions | regions_of(docs, model, model, zh=zh), max(most, top)
+    if not pixverse:
+        sys.exit("The video lists have no PixVerse v6 entry; nothing changed")
+    return pixverse
+
+
 def read_all(docs):
     listing = fetch(docs, "model-list-image-generation")
     pages = re.findall(r"\[(qwen-image-[\w.\-]+)\]\(/help/en/model-studio/([\w\-]+)\)", listing)
@@ -268,7 +291,7 @@ def read_all(docs):
         "agent": find(r"Qwen-Image ([\d.]+) defaults to `agent`", ref, "who defaults to agent").group(1),
     }
     models = {model: regions_of(docs, model, slug) for model, slug in pages}
-    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs)
+    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs), read_pixverse(docs)
 
 
 def q(s):
@@ -491,6 +514,22 @@ def render_erase(regions, switches, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def render_pixverse(kind, regions, top, label, description):
+    ratios = ["16:9", "4:3", "1:1", "3:4", "9:16", "3:2", "2:3", "21:9"]
+    parts = [header(f"pixverse-v6-{kind}", label, description, f"pixverse/pixverse-v6-{kind}")
+             .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')
+             + PIXVERSE[kind][1] + 'duration_param_name = "duration"\n',
+             select("resolution", "Resolution", "720P", [(v, v) for v in ("360P", "540P", "720P", "1080P")], "Output resolution.")]
+    if kind in ("t2v", "r2v"):
+        parts.append(select("ratio", "Aspect ratio", "16:9", [(v, v) for v in ratios]))
+    if kind in ("t2v", "it2v"):
+        parts.append(select("shot_type", "Shots", "single", [("single", "single"), ("multi", "multi")], "One continuous shot or several."))
+    parts += [f'[params.duration]\nlabel = "Duration"\ntype = "integer"\ndefault = 5\nmin = 1\nmax = {top}\nnote = "Seconds."\n',
+              boolean("audio", "Audio", "false", "Generate sound with the video."),
+              boolean("watermark", "Watermark", "false", "Add a watermark."), SEED]
+    return "\n".join(parts + address_params(regions))
+
+
 def render(model, regions, rules, label, description):
     ver = model.removeprefix("qwen-image-").split("-")[0]
     new = ver in rules["new"]
@@ -522,7 +561,7 @@ def render(model, regions, rules, label, description):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
-    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase = read_all(ap.parse_args().docs)
+    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse = read_all(ap.parse_args().docs)
     made = {}
     for model, regions in models.items():
         old = OUT / f"{model}.toml"
@@ -587,6 +626,13 @@ def main():
     else:
         old.unlink(missing_ok=True)
         (ENGINE / "profiles" / "standby" / "IMG" / "image-erase-completion.yaml").unlink(missing_ok=True)
+    for kind in PIXVERSE:
+        old = ENGINE / "endpoints" / "VID-Models" / f"pixverse-v6-{kind}.toml"
+        if kind in pixverse:
+            kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+            made[old] = render_pixverse(kind, *pixverse[kind], kept.get("label"), kept.get("description"))
+        else:
+            old.unlink(missing_ok=True)
     for stale in OUT.glob("qwen-image-*.toml"):
         if stale not in made:
             stale.unlink()
