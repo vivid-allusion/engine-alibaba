@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video, Wan 2.6 reference-to-video, Wan 2.5 image-to-video, Wan 2.2 speech-to-video and Wan 3.0 video TOMLs from Alibaba's lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video, Wan 2.6 reference-to-video, Wan 2.5 text-to-video, Wan 2.5 image-to-video, Wan 2.2 speech-to-video and Wan 3.0 video TOMLs from Alibaba's lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -92,6 +92,7 @@ WAN21 = {  # model: label of a new file
                         ("i2v-turbo", "Image to Video Turbo"), ("kf2v-plus", "Keyframe to Video Plus"))
 } | {"wan2.2-t2v-plus": "Wan 2.2 Text to Video Plus", "wan2.2-kf2v-flash": "Wan 2.2 Keyframe to Video Flash"}
 WAN22_I2V = {"wan2.2-i2v-flash": "Wan 2.2 Image to Video Flash", "wan2.2-i2v-plus": "Wan 2.2 Image to Video Plus"}
+WAN25_T2V = {"wan2.5-t2v-preview": "Wan 2.5 Text to Video Preview"}
 WAN26_RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4"]
 LONG_LABELS = {"webpage": "Web page", "ecommerce": "Shop page", "short": "Short", "medium": "Medium", "long": "Long"}
 
@@ -396,7 +397,7 @@ def read_wan22_s2v(docs):
 
 
 def read_wan21(docs, these=WAN21):
-    pages = {m: slug for m, slug in re.findall(r"\[(wanx?2\.[12]-[\w\-]+)\]\(/help/en/model-studio/([\w\-]+)\)",
+    pages = {m: slug for m, slug in re.findall(r"\[(wanx?2\.[125]-[\w\-]+)\]\(/help/en/model-studio/([\w\-]+)\)",
                                                 fetch(docs, "model-list-video-generation")) if m in these}
     wan21 = {}
     for model, slug in pages.items():
@@ -413,6 +414,9 @@ def read_wan21(docs, these=WAN21):
             if not found or not all(found):
                 sys.exit(f"The reference no longer says {model}'s sizes")
             sizes = sum(found, [])
+            if model in WAN25_T2V:
+                offered, days = find(rf"- {model}: Available values are (\d[^.\n]*)\. The default value is (\d+)", ref, f"{model}'s duration").groups()
+                durations = re.findall(r"\d+", offered), days
         else:
             tiers, default = find(rf"- {model}[:：] ?(?:Valid values?: |可选值：)(\d+P[^.。\n]*)[.。] ?(?:Default value: |默认值为)`(\d+P)`",
                                   ref, f"{model}'s resolutions").groups()
@@ -466,7 +470,7 @@ def read_all(docs):
         "agent": find(r"Qwen-Image ([\d.]+) defaults to `agent`", ref, "who defaults to agent").group(1),
     }
     models = {model: regions_of(docs, model, slug) for model, slug in pages}
-    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs), unsaved(read_pixverse, docs), {m: unsaved(lambda d: read_pixverse_zh(d, m), docs) for m in PIXVERSE_ZH}, unsaved(read_vidu_i2v, docs), unsaved(read_wan3, docs), unsaved(read_lipsync, docs), unsaved(read_motioncontrol, docs), unsaved(read_upscale, docs), unsaved(read_wan21, docs), unsaved(read_wan26, docs), unsaved(lambda d: read_wan21(d, WAN22_I2V), docs), unsaved(read_wan25_i2v, docs), unsaved(read_wan22_s2v, docs)
+    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs), unsaved(read_pixverse, docs), {m: unsaved(lambda d: read_pixverse_zh(d, m), docs) for m in PIXVERSE_ZH}, unsaved(read_vidu_i2v, docs), unsaved(read_wan3, docs), unsaved(read_lipsync, docs), unsaved(read_motioncontrol, docs), unsaved(read_upscale, docs), unsaved(read_wan21, docs), unsaved(read_wan26, docs), unsaved(lambda d: read_wan21(d, WAN22_I2V), docs), unsaved(lambda d: read_wan21(d, WAN25_T2V), docs), unsaved(read_wan25_i2v, docs), unsaved(read_wan22_s2v, docs)
 
 
 def q(s):
@@ -843,16 +847,19 @@ def render_wan22_s2v(regions, res, res_default, label, description):
 
 
 def render_wan21(model, regions, sizes, res, durations, default, label, description):
-    label = label or (WAN21 | WAN22_I2V)[model]
+    label = label or (WAN21 | WAN22_I2V | WAN25_T2V)[model]
     kind = model.split("-")[1]
-    source = {"t2v": "words", "i2v": "one picture", "kf2v": "a first and a last frame"}[kind]
+    sound = model in WAN25_T2V
+    source = {"t2v": "words, with an optional sound" if sound else "words", "i2v": "one picture", "kf2v": "a first and a last frame"}[kind]
     description = description or f"{label}: video from {source}, through Alibaba Cloud Model Studio."
     lines = "" if kind == "t2v" else 'image_url_param = "image_urls"\nmedia_lists = ["image_urls"]\n'
+    if sound:
+        lines = 'slots = ["reference_audio"]\n'
     head = (header(model, label, description)
             .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"'))
     if kind != "t2v":
         head = head.replace('prompt = "required"', 'prompt = "optional"')
-    parts = [head + lines + 'duration_param_name = "duration"\nmax_prompt = 800\n']
+    parts = [head + lines + f'duration_param_name = "duration"\nmax_prompt = {1500 if sound else 800}\n']
     if kind == "t2v":
         parts.append(size_param(default, [(f"{w}*{h}", f"{w}×{h} ({ratio})") for w, h, ratio in sizes], "Output size."))
     else:
@@ -921,7 +928,7 @@ def render(model, regions, rules, label, description):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
-    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse, pixverse_zh, vidu_i2v, wan3, lipsync, motioncontrol, upscale, wan21, wan26, wan22_i2v, wan25_i2v, wan22_s2v = read_all(ap.parse_args().docs)
+    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse, pixverse_zh, vidu_i2v, wan3, lipsync, motioncontrol, upscale, wan21, wan26, wan22_i2v, wan25_t2v, wan25_i2v, wan22_s2v = read_all(ap.parse_args().docs)
     made = {}
     for model, regions in models.items():
         old = OUT / f"{model}.toml"
@@ -1044,7 +1051,7 @@ def main():
         made[old] = render_wan22_s2v(*wan22_s2v, kept.get("label"), kept.get("description"))
     elif wan22_s2v is not None:
         old.unlink(missing_ok=True)
-    for labels, read in ((WAN21, wan21), (WAN22_I2V, wan22_i2v)):
+    for labels, read in ((WAN21, wan21), (WAN22_I2V, wan22_i2v), (WAN25_T2V, wan25_t2v)):
         for model in labels if read is not None else ():
             old = ENGINE / "endpoints" / "VID-Models" / f"{model}.toml"
             if model in read:

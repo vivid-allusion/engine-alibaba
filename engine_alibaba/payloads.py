@@ -75,6 +75,8 @@ def build_input(
     elif spec.model in ("wan2.6-t2v", "wan2.6-r2v", "wan2.6-r2v-flash"):
         ratio = parameters.pop("ratio", "16:9")
         parameters["size"] = _WAN26_SIZES[parameters.pop("resolution", "1080P")][_WAN26_RATIOS.index(ratio)]
+    elif spec.model == "wan2.5-t2v-preview":
+        parameters["duration"] = _to_int(parameters.get("duration", 5))
     elif spec.model in ("pixverse/pixverse-v7-t2v", "pixverse/pixverse-v6-max-t2v"):
         parameters["aspect_ratio"] = parameters.pop("ratio", "16:9")
     elif spec.model in ("pixverse/pixverse-v7-r2v", "pixverse/pixverse-v6-r2v-omni"):
@@ -164,7 +166,7 @@ def build_input(
     if spec.model.startswith("wan2.6-r2v"):
         inputs["reference_urls"] = [entry["url"] for entry in media]
         media = []
-    if media and spec.model in ("wan2.6-t2v", "wan2.7-t2v"):
+    if media and spec.model in ("wan2.5-t2v-preview", "wan2.6-t2v", "wan2.7-t2v"):
         inputs["audio_url"] = media.pop()["url"]
     if media:
         inputs["media"] = media
@@ -526,7 +528,7 @@ def _media(model: str, item: InputFile) -> list[dict]:
         for kind, most in (("reference_image", 10), ("reference_video", 5), ("reference_audio", 5)):
             if kinds.count(kind) > most:
                 raise EngineError(f"{model} takes at most {most} {kind}; {item.path.name} has {kinds.count(kind)}")
-    if model in ("wan2.6-t2v", "wan2.7-t2v") and [entry["type"] for entry in media] not in ([], ["reference_audio"]):
+    if model in ("wan2.5-t2v-preview", "wan2.6-t2v", "wan2.7-t2v") and [entry["type"] for entry in media] not in ([], ["reference_audio"]):
         raise EngineError(f"{model} takes at most one reference_audio and no other media: {item.path.name}")
     if model == "wan2.7-i2v-2026-04-25":
         renamed = {"reference_video": "first_clip", "reference_audio": "driving_audio"}

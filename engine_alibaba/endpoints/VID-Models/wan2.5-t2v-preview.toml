@@ -1,0 +1,86 @@
+id = "wan2.5-t2v-preview"
+label = "Wan 2.5 Text to Video Preview"
+category = "VID"
+platform = "alibaba"
+endpoint = "wan2.5-t2v-preview"
+description = "Wan 2.5 Text to Video Preview: video from words, with an optional sound, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "video"
+prompt = "required"
+slots = ["reference_audio"]
+duration_param_name = "duration"
+max_prompt = 1500
+
+[params.size]
+label = "Size"
+type = "select"
+default = "1920*1080"
+options = [
+  { value = "832*480", label = "832×480 (16:9)" },
+  { value = "480*832", label = "480×832 (9:16)" },
+  { value = "624*624", label = "624×624 (1:1)" },
+  { value = "1280*720", label = "1280×720 (16:9)" },
+  { value = "720*1280", label = "720×1280 (9:16)" },
+  { value = "960*960", label = "960×960 (1:1)" },
+  { value = "1088*832", label = "1088×832 (4:3)" },
+  { value = "832*1088", label = "832×1088 (3:4)" },
+  { value = "1920*1080", label = "1920×1080 (16:9)" },
+  { value = "1080*1920", label = "1080×1920 (9:16)" },
+  { value = "1440*1440", label = "1440×1440 (1:1)" },
+  { value = "1632*1248", label = "1632×1248 (4:3)" },
+  { value = "1248*1632", label = "1248×1632 (3:4)" },
+]
+note = "Output size."
+
+[params.duration]
+label = "Duration"
+type = "select"
+default = "5"
+options = [
+  { value = "5", label = "5" },
+  { value = "10", label = "10" },
+]
+note = "Seconds."
+
+[params.negative_prompt]
+label = "Negative prompt"
+type = "text"
+note = "What the video should not show."
+
+[params.prompt_extend]
+label = "Prompt extend"
+type = "boolean"
+default = true
+note = "Let Alibaba rewrite the words before filming."
+
+[params.watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Add a watermark."
+
+[params.seed]
+label = "Seed"
+type = "integer"
+min = 0
+max = 2147483647
+note = "Random when empty."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "ap-southeast-1"
+options = [
+  { value = "ap-southeast-1", label = "Singapore" },
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."
