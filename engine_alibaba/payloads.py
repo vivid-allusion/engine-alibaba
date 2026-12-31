@@ -71,7 +71,7 @@ def build_input(
         ratio = parameters.pop("ratio", "16:9")
         tier = parameters.pop("resolution", "720P")
         parameters["size"] = _PIXVERSE_SIZES[tier][_PIXVERSE_RATIOS.index(ratio)]
-    elif spec.model == "pixverse/pixverse-v7-t2v":
+    elif spec.model in ("pixverse/pixverse-v7-t2v", "pixverse/pixverse-v6-max-t2v"):
         parameters["aspect_ratio"] = parameters.pop("ratio", "16:9")
 
     # Alibaba cuts a longer prompt without saying so.

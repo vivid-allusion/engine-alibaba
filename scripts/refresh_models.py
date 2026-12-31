@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7 text-to-video, Vidu image-to-video and Wan 3.0 video TOMLs from Alibaba's lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7 and v6 Max text-to-video, Vidu image-to-video and Wan 3.0 video TOMLs from Alibaba's lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -69,6 +69,10 @@ PIXVERSE = {  # kind: reference page, extra [general] lines
     "it2v": ("pixverse-image-to-video-api-reference", 'image_url_param = "image_urls"\nmedia_lists = ["image_urls"]\n'),
     "kf2v": ("pixverse-keyframe-to-video-api-reference", 'image_url_param = "image_urls"\nmedia_lists = ["image_urls"]\n'),
     "r2v": ("pixverse-reference-to-video-api-reference", 'slots = ["reference_image"]\nmedia_lists = ["reference_image"]\n'),
+}
+PIXVERSE_ZH = {  # text-to-video model on the China list only: label of a new file, shortest duration, longest prompt, resolutions
+    "pixverse-v7-t2v": ("PixVerse v7", 3, 20000, ("480P", "720P", "1080P", "2K")),
+    "pixverse-v6-max-t2v": ("PixVerse v6 Max", 1, 5000, ("360P", "540P", "720P", "1080P")),
 }
 WAN3 = {"wan3.0-video": "Wan 3.0 Video", "wan3.0-video-prime": "Wan 3.0 Video Prime"}  # model: label of a new file
 LONG_LABELS = {"webpage": "Web page", "ecommerce": "Shop page", "short": "Short", "medium": "Medium", "long": "Long"}
@@ -297,12 +301,12 @@ def read_pixverse(docs):
     return pixverse
 
 
-def read_pixverse_v7(docs):
-    if not re.search(r"\[pixverse/pixverse-v7-t2v\]\(", fetch(docs, "model-list-video-generation", zh=True)):
+def read_pixverse_zh(docs, model):
+    if not re.search(rf"\[pixverse/{model}\]\(", fetch(docs, "model-list-video-generation", zh=True)):
         return ()
     ref = fetch(docs, "pixverse-text-to-video-api-reference", zh=True)
-    top = int(find(r"pixverse/pixverse-v7-t2v：取值范围为\\\[3, (\d+)]", ref, "pixverse-v7-t2v's duration").group(1))
-    return regions_of(docs, "pixverse-v7-t2v", "pixverse-v7-t2v", zh=True), top
+    top = int(find(rf"pixverse/{model}：取值范围为\\\[{PIXVERSE_ZH[model][1]}, (\d+)]", ref, f"{model}'s duration").group(1))
+    return regions_of(docs, model, model, zh=True), top
 
 
 def read_wan3(docs):
@@ -343,7 +347,7 @@ def read_all(docs):
         "agent": find(r"Qwen-Image ([\d.]+) defaults to `agent`", ref, "who defaults to agent").group(1),
     }
     models = {model: regions_of(docs, model, slug) for model, slug in pages}
-    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs), unsaved(read_pixverse, docs), unsaved(read_pixverse_v7, docs), unsaved(read_vidu_i2v, docs), unsaved(read_wan3, docs)
+    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs), unsaved(read_pixverse, docs), {m: unsaved(lambda d: read_pixverse_zh(d, m), docs) for m in PIXVERSE_ZH}, unsaved(read_vidu_i2v, docs), unsaved(read_wan3, docs)
 
 
 def q(s):
@@ -582,15 +586,16 @@ def render_pixverse(kind, regions, top, label, description):
     return "\n".join(parts + address_params(regions))
 
 
-def render_pixverse_v7(regions, top, label, description):
+def render_pixverse_zh(model, regions, top, label, description):
+    name, low, longest, tiers = PIXVERSE_ZH[model]
     ratios = ["16:9", "4:3", "1:1", "3:4", "9:16", "3:2", "2:3", "21:9"]
-    parts = [header("pixverse-v7-t2v", label or "PixVerse v7 Text to Video",
-                    description or "PixVerse v7 video from words through Alibaba Cloud Model Studio (Beijing only).", "pixverse/pixverse-v7-t2v")
+    parts = [header(model, label or f"{name} Text to Video",
+                    description or f"{name} video from words through Alibaba Cloud Model Studio (Beijing only).", f"pixverse/{model}")
              .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')
-             + 'duration_param_name = "duration"\nmax_prompt = 20000\n',
-             select("resolution", "Resolution", "720P", [(v, v) for v in ("480P", "720P", "1080P", "2K")], "Output resolution."),
+             + f'duration_param_name = "duration"\nmax_prompt = {longest}\n',
+             select("resolution", "Resolution", "720P", [(v, v) for v in tiers], "Output resolution."),
              select("ratio", "Aspect ratio", "16:9", [(v, v) for v in ratios]),
-             f'[params.duration]\nlabel = "Duration"\ntype = "integer"\ndefault = 5\nmin = 3\nmax = {top}\nnote = "Seconds."\n',
+             f'[params.duration]\nlabel = "Duration"\ntype = "integer"\ndefault = 5\nmin = {low}\nmax = {top}\nnote = "Seconds."\n',
              boolean("audio", "Audio", "false", "Generate sound with the video."),
              boolean("watermark", "Watermark", "false", "Add a watermark."), SEED]
     return "\n".join(parts + address_params(regions))
@@ -663,7 +668,7 @@ def render(model, regions, rules, label, description):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
-    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse, pixverse_v7, vidu_i2v, wan3 = read_all(ap.parse_args().docs)
+    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse, pixverse_zh, vidu_i2v, wan3 = read_all(ap.parse_args().docs)
     made = {}
     for model, regions in models.items():
         old = OUT / f"{model}.toml"
@@ -735,12 +740,13 @@ def main():
             made[old] = render_pixverse(kind, *pixverse[kind], kept.get("label"), kept.get("description"))
         else:
             old.unlink(missing_ok=True)
-    old = ENGINE / "endpoints" / "VID-Models" / "pixverse-v7-t2v.toml"
-    if pixverse_v7:
-        kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
-        made[old] = render_pixverse_v7(*pixverse_v7, kept.get("label"), kept.get("description"))
-    elif pixverse_v7 is not None:
-        old.unlink(missing_ok=True)
+    for model, found in pixverse_zh.items():
+        old = ENGINE / "endpoints" / "VID-Models" / f"{model}.toml"
+        if found:
+            kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+            made[old] = render_pixverse_zh(model, *found, kept.get("label"), kept.get("description"))
+        elif found is not None:
+            old.unlink(missing_ok=True)
     for model in VIDU_I2V if vidu_i2v else ():
         old = ENGINE / "endpoints" / "VID-Models" / f"{model}-img2video.toml"
         if model in vidu_i2v:
