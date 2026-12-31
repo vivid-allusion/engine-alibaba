@@ -86,6 +86,8 @@ def build_input(
         if tier == "1080P" and parameters["duration"] == 10:
             raise EngineError(f"{spec.model} makes 1080P videos of 5 or 8 seconds, not 10: {item.path.name}")
 
+    if spec.model == "pixverse/pixverse-lipsync" and (item.references or {}).get("reference_audio"):
+        prompt = ""  # a sound beats the words: they are not sent, so their length does not matter
     # Alibaba cuts a longer prompt without saying so.
     if spec.max_prompt and len(prompt) > spec.max_prompt:
         raise EngineError(f"{spec.model} takes at most {spec.max_prompt} characters; {item.path.name} has {len(prompt)}")
@@ -122,6 +124,9 @@ def build_input(
             raise EngineError(f"{spec.model} takes at most 1 picture; {item.path.name} has {len(item.reference_urls)}")
         content = [{"text": prompt}, *({"image": ref} for ref in item.reference_urls)]
         return {"input": {"messages": [{"role": "user", "content": content}]}, "parameters": parameters}, warnings
+
+    if spec.model == "pixverse/pixverse-lipsync":
+        return _lipsync_body(spec, parameters, prompt, item), warnings
 
     media = _media(spec.model, item)
     task = parameters.get("reference_task_type")
@@ -367,6 +372,24 @@ def _pixverse_media(model: str, item: InputFile) -> list[dict]:
     if not ok:
         raise EngineError(f"{model} takes {wanted} pictures; {item.path.name} has {len(urls)}")
     return [{"type": t, "url": u} for t, u in zip(types, urls)]
+
+
+def _lipsync_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
+    references = item.references or {}
+    clips, sounds = references.get("reference_video", []), references.get("reference_audio", [])
+    if len(clips) != 1:
+        raise EngineError(f"{spec.model} takes 1 reference_video; {item.path.name} has {len(clips)}")
+    if len(sounds) > 1:
+        raise EngineError(f"{spec.model} takes at most 1 reference_audio; {item.path.name} has {len(sounds)}")
+    if not sounds and not prompt:
+        raise EngineError(f"{spec.model} needs a reference_audio or words, and {item.path.name} has neither")
+    voice = parameters.pop("voice", "auto")
+    media = [{"type": "video_url", "url": clips[0]}]
+    if sounds:
+        media.append({"type": "audio_url", "url": sounds[0]})
+    else:
+        media += [{"type": "lip_sync_tts_speaker_id", "id": voice}, {"type": "lip_sync_tts_content", "content": prompt}]
+    return {"input": {"media": media}, "parameters": parameters}
 
 
 def _vidu_media(model: str, item: InputFile) -> list[dict]:

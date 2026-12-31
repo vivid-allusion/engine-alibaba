@@ -434,7 +434,7 @@ class Engine:
 
 def _addresses(inputs: dict) -> list[tuple[dict, str]]:
     """Where the request input names a file."""
-    found = [(entry, "url") for entry in inputs.get("media", [])]
+    found = [(entry, "url") for entry in inputs.get("media", []) if "url" in entry]
     found += [(part, "image") for turn in inputs.get("messages", []) for part in turn["content"] if "image" in part]
     found += [(inputs, key) for key in ("audio_url", "base_image_url", "mask_image_url", "image_url", "mask_url", "foreground_url") if key in inputs]
     return found

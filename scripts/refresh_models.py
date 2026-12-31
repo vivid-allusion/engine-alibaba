@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 image- and reference-to-video, Vidu image-to-video and Wan 3.0 video TOMLs from Alibaba's lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 image- and reference-to-video, PixVerse lip sync, Vidu image-to-video and Wan 3.0 video TOMLs from Alibaba's lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -320,6 +320,18 @@ def read_pixverse_zh(docs, model):
     return regions_of(docs, model, model.replace(".", "-"), zh=True), top
 
 
+def read_lipsync(docs):
+    if not re.search(r"\[pixverse/pixverse-lipsync\]\(", fetch(docs, "model-list-video-generation", zh=True)):
+        return ()
+    ref = fetch(docs, "pixverse-lipsync-api-reference", zh=True)
+    table = find(r'(?s)<Accordion title="音色取值表"[^>]*>(.*?)</Accordion>', ref, "the lip-sync voices").group(1)
+    voices = re.findall(r"<tr><td><p>(\w+)</p></td>", table)
+    if not voices:
+        sys.exit("The reference no longer lists the lip-sync voices")
+    most = find(r"不超过 (\d+) 字（UTF-8 编码）", ref, "how long the lip-sync words may be").group(1)
+    return regions_of(docs, "pixverse/pixverse-lipsync", "pixverse-lipsync", zh=True), voices, most
+
+
 def read_wan3(docs):
     pages = re.findall(r"\[(wan3\.0-video(?:-prime)?)\]\(/help/en/model-studio/([\w\-]+)\)", fetch(docs, "model-list-video-generation"))
     if not pages:
@@ -358,7 +370,7 @@ def read_all(docs):
         "agent": find(r"Qwen-Image ([\d.]+) defaults to `agent`", ref, "who defaults to agent").group(1),
     }
     models = {model: regions_of(docs, model, slug) for model, slug in pages}
-    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs), unsaved(read_pixverse, docs), {m: unsaved(lambda d: read_pixverse_zh(d, m), docs) for m in PIXVERSE_ZH}, unsaved(read_vidu_i2v, docs), unsaved(read_wan3, docs)
+    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs), unsaved(read_pixverse, docs), {m: unsaved(lambda d: read_pixverse_zh(d, m), docs) for m in PIXVERSE_ZH}, unsaved(read_vidu_i2v, docs), unsaved(read_wan3, docs), unsaved(read_lipsync, docs)
 
 
 def q(s):
@@ -628,6 +640,18 @@ def render_pixverse_zh(model, regions, top, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def render_lipsync(regions, voices, most, label, description):
+    label = label or "PixVerse Lip Sync"
+    description = description or "PixVerse lip sync: the mouth in a clip follows a sound or spoken words, through Alibaba Cloud Model Studio (Beijing only)."
+    parts = [header("pixverse-lipsync", label, description, "pixverse/pixverse-lipsync")
+             .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')
+             .replace('prompt = "required"', 'prompt = "optional"')
+             + f'slots = ["reference_video", "reference_audio"]\nmax_prompt = {most}\n',
+             select("voice", "Voice", "auto", [(v, v) for v in voices], "Speaks the words; not used when a sound is given."),
+             boolean("watermark", "Watermark", "false", "Add a watermark.")]
+    return "\n".join(parts + address_params(regions))
+
+
 def render_vidu_i2v(model, regions, res, res_default, duration, audio, label, description):
     label = label or f"{VIDU_I2V[model]} Image to Video"
     description = description or f"{VIDU_I2V[model]} video from one picture through Alibaba Cloud Model Studio (Beijing only)."
@@ -695,7 +719,7 @@ def render(model, regions, rules, label, description):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
-    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse, pixverse_zh, vidu_i2v, wan3 = read_all(ap.parse_args().docs)
+    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse, pixverse_zh, vidu_i2v, wan3, lipsync = read_all(ap.parse_args().docs)
     made = {}
     for model, regions in models.items():
         old = OUT / f"{model}.toml"
@@ -774,6 +798,12 @@ def main():
             made[old] = render_pixverse_zh(model, *found, kept.get("label"), kept.get("description"))
         elif found is not None:
             old.unlink(missing_ok=True)
+    old = ENGINE / "endpoints" / "VID-Models" / "pixverse-lipsync.toml"
+    if lipsync:
+        kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+        made[old] = render_lipsync(*lipsync, kept.get("label"), kept.get("description"))
+    elif lipsync is not None:
+        old.unlink(missing_ok=True)
     for model in VIDU_I2V if vidu_i2v else ():
         old = ENGINE / "endpoints" / "VID-Models" / f"{model}-img2video.toml"
         if model in vidu_i2v:
