@@ -436,7 +436,8 @@ def _addresses(inputs: dict) -> list[tuple[dict, str]]:
     """Where the request input names a file."""
     found = [(entry, "url") for entry in inputs.get("media", [])]
     found += [(part, "image") for turn in inputs.get("messages", []) for part in turn["content"] if "image" in part]
-    return found + [(inputs, "audio_url")] if "audio_url" in inputs else found
+    found += [(inputs, key) for key in ("audio_url", "base_image_url", "mask_image_url") if key in inputs]
+    return found
 
 
 def _positive_float(value: Any, default: float) -> float:

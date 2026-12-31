@@ -210,9 +210,9 @@ def _imageedit_body(spec: EndpointSpec, parameters: dict, prompt: str, item: Inp
             parameters.pop(key, None)
     # Alibaba draws four, and bills four, when n is left out.
     parameters.setdefault("n", 1)
-    inputs = {"prompt": prompt, "function": function, "base_image_url": _inline(pictures[0])}
+    inputs = {"prompt": prompt, "function": function, "base_image_url": pictures[0]}
     if masked:
-        inputs["mask_image_url"] = _inline(pictures[1])
+        inputs["mask_image_url"] = pictures[1]
     return {"input": inputs, "parameters": parameters}
 
 
