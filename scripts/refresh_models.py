@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v7 image- and reference-to-video, Vidu image-to-video and Wan 3.0 video TOMLs from Alibaba's lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 first-and-last-frame video, PixVerse v7 image- and reference-to-video, Vidu image-to-video and Wan 3.0 video TOMLs from Alibaba's lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -70,12 +70,13 @@ PIXVERSE = {  # kind: reference page, extra [general] lines
     "kf2v": ("pixverse-keyframe-to-video-api-reference", 'image_url_param = "image_urls"\nmedia_lists = ["image_urls"]\n'),
     "r2v": ("pixverse-reference-to-video-api-reference", 'slots = ["reference_image"]\nmedia_lists = ["reference_image"]\n'),
 }
-PIXVERSE_ZH = {  # text-, image- or reference-to-video model on the China list only: label of a new file, shortest duration (None: the page lists the durations), longest prompt, resolutions
+PIXVERSE_ZH = {  # text-, image-, keyframe- or reference-to-video model on the China list only: label of a new file, shortest duration (None: the page lists the durations), longest prompt, resolutions
     "pixverse-v7-t2v": ("PixVerse v7", 3, 20000, ("480P", "720P", "1080P", "2K")),
     "pixverse-v7-it2v": ("PixVerse v7", 3, 20000, ("480P", "720P", "1080P", "2K")),
     "pixverse-v7-r2v": ("PixVerse v7", 3, 20000, ("480P", "720P", "1080P", "2K")),
     "pixverse-v6-max-t2v": ("PixVerse v6 Max", 1, 5000, ("360P", "540P", "720P", "1080P")),
     "pixverse-v5.6-t2v": ("PixVerse v5.6", None, 2048, ("360P", "540P", "720P", "1080P")),
+    "pixverse-v5.6-kf2v": ("PixVerse v5.6", None, 2048, ("360P", "540P", "720P", "1080P")),
 }
 WAN3 = {"wan3.0-video": "Wan 3.0 Video", "wan3.0-video-prime": "Wan 3.0 Video Prime"}  # model: label of a new file
 LONG_LABELS = {"webpage": "Web page", "ecommerce": "Shop page", "short": "Short", "medium": "Medium", "long": "Long"}
@@ -310,7 +311,7 @@ def read_pixverse_zh(docs, model):
     ref = fetch(docs, PIXVERSE[model.rsplit("-", 1)[1]][0], zh=True)
     low = PIXVERSE_ZH[model][1]
     if low is None:  # 1080P takes fewer, which payloads.py refuses
-        top = find(rf"pixverse/{model}：\s*- 当 size 为 360P / 540P / 720P 对应的所有分辨率时：取值为([\d、]+)。",
+        top = find(rf"pixverse/{model}：\s*- 当 (?:size|resolution) 为 360P / 540P / 720P 对应的所有分辨率时：取值为([\d、]+)。\s*- 当(?:size|resolution)为1080P对应的所有分辨率时：取值为5、8。",
                    ref, f"{model}'s durations").group(1).split("、")
     else:
         top = int(find(rf"pixverse/{model}：取值范围为\\\[{low}, (\d+)]", ref, f"{model}'s duration").group(1))
@@ -610,6 +611,7 @@ def render_pixverse_zh(model, regions, top, label, description):
     else:
         duration = f'[params.duration]\nlabel = "Duration"\ntype = "integer"\ndefault = 5\nmin = {low}\nmax = {top}\nnote = "Seconds."\n'
     what, source = {"t2v": ("Text to Video", "words"), "it2v": ("Image to Video", "one picture"),
+                    "kf2v": ("Keyframe to Video", "a first and a last frame"),
                     "r2v": ("Reference to Video", "reference pictures, videos and sounds")}[kind]
     parts = [header(model, label or f"{name} {what}",
                     description or f"{name} video from {source} through Alibaba Cloud Model Studio (Beijing only).", f"pixverse/{model}")
@@ -617,7 +619,7 @@ def render_pixverse_zh(model, regions, top, label, description):
              + lines + f'duration_param_name = "duration"\nmax_prompt = {longest}\n',
              select("resolution", "Resolution", "720P", [(v, v) for v in tiers], "Output resolution."),
              # A picture sets the shape itself.
-             *([select("ratio", "Aspect ratio", "16:9", [(v, v) for v in ratios])] if kind != "it2v" else []),
+             *([select("ratio", "Aspect ratio", "16:9", [(v, v) for v in ratios])] if kind not in ("it2v", "kf2v") else []),
              duration,
              boolean("audio", "Audio", "false", "Generate sound with the video."),
              boolean("watermark", "Watermark", "false", "Add a watermark."), SEED]

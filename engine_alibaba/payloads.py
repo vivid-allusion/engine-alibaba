@@ -76,10 +76,12 @@ def build_input(
     elif spec.model == "pixverse/pixverse-v7-r2v":
         parameters["aspect_ratio"] = parameters.pop("ratio", "16:9")
         parameters["duration"] = _to_int(parameters.get("duration", 5))
-    elif spec.model == "pixverse/pixverse-v5.6-t2v":
-        ratio = parameters.pop("ratio", "16:9")
-        tier = parameters.pop("resolution", "720P")
-        parameters["size"] = _PIXVERSE_V56_SIZES[tier][_PIXVERSE_RATIOS.index(ratio)]
+    elif spec.model in ("pixverse/pixverse-v5.6-t2v", "pixverse/pixverse-v5.6-kf2v"):
+        tier = parameters.get("resolution", "720P")
+        if spec.model == "pixverse/pixverse-v5.6-t2v":
+            ratio = parameters.pop("ratio", "16:9")
+            parameters.pop("resolution", None)
+            parameters["size"] = _PIXVERSE_V56_SIZES[tier][_PIXVERSE_RATIOS.index(ratio)]
         parameters["duration"] = _to_int(parameters.get("duration", 5))
         if tier == "1080P" and parameters["duration"] == 10:
             raise EngineError(f"{spec.model} makes 1080P videos of 5 or 8 seconds, not 10: {item.path.name}")
