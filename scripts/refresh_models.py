@@ -82,6 +82,7 @@ PIXVERSE_ZH = {  # text-, image-, keyframe- or reference-to-video model on the C
     "pixverse-v6-max-it2v": ("PixVerse v6 Max", 1, 5000, ("360P", "540P", "720P", "1080P")),
     "pixverse-v7-r2v": ("PixVerse v7", 3, 20000, ("480P", "720P", "1080P", "2K")),
     "pixverse-c1-r2v": ("PixVerse C1", 1, 5000, ("360P", "540P", "720P", "1080P")),
+    "pixverse-c1-t2v": ("PixVerse C1", 1, 5000, ("360P", "540P", "720P", "1080P")),
     "pixverse-v6-r2v-omni": ("PixVerse v6 Omni", 1, 5000, ("360P", "540P", "720P", "1080P")),
     "pixverse-v6-max-t2v": ("PixVerse v6 Max", 1, 5000, ("360P", "540P", "720P", "1080P")),
     "pixverse-v5.6-t2v": ("PixVerse v5.6", None, 2048, ("360P", "540P", "720P", "1080P")),
