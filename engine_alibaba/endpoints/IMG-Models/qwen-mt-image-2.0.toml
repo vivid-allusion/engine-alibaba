@@ -1,0 +1,165 @@
+id = "qwen-mt-image-2.0"
+label = "Qwen-MT Image 2.0"
+category = "IMG"
+platform = "alibaba"
+endpoint = "qwen-mt-image-2.0"
+description = "Qwen-MT Image 2.0: translates the words in one picture into another language, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "image"
+prompt = "none"
+max_images = 1
+
+[params.source_lang]
+label = "Source language"
+type = "select"
+default = "auto"
+options = [
+  { value = "auto", label = "auto" },
+  { value = "zh", label = "zh" },
+  { value = "zh-tw", label = "zh-tw" },
+  { value = "en", label = "en" },
+  { value = "ja", label = "ja" },
+  { value = "ko", label = "ko" },
+  { value = "de", label = "de" },
+  { value = "es", label = "es" },
+  { value = "ru", label = "ru" },
+  { value = "fr", label = "fr" },
+  { value = "pt", label = "pt" },
+  { value = "it", label = "it" },
+  { value = "vi", label = "vi" },
+  { value = "id", label = "id" },
+  { value = "ms", label = "ms" },
+  { value = "th", label = "th" },
+  { value = "ar", label = "ar" },
+  { value = "nl", label = "nl" },
+  { value = "pl", label = "pl" },
+  { value = "tr", label = "tr" },
+  { value = "uk", label = "uk" },
+  { value = "el", label = "el" },
+  { value = "hu", label = "hu" },
+  { value = "ro", label = "ro" },
+  { value = "cs", label = "cs" },
+  { value = "sv", label = "sv" },
+  { value = "da", label = "da" },
+  { value = "fi", label = "fi" },
+  { value = "no", label = "no" },
+  { value = "hi", label = "hi" },
+  { value = "ta", label = "ta" },
+  { value = "te", label = "te" },
+  { value = "ne", label = "ne" },
+  { value = "fa", label = "fa" },
+  { value = "az", label = "az" },
+  { value = "kk", label = "kk" },
+  { value = "uz", label = "uz" },
+  { value = "mn", label = "mn" },
+  { value = "ug", label = "ug" },
+  { value = "be", label = "be" },
+  { value = "bg", label = "bg" },
+  { value = "sr", label = "sr" },
+  { value = "hr", label = "hr" },
+  { value = "bs", label = "bs" },
+  { value = "sl", label = "sl" },
+  { value = "sk", label = "sk" },
+  { value = "mk", label = "mk" },
+  { value = "lv", label = "lv" },
+  { value = "lt", label = "lt" },
+  { value = "ga", label = "ga" },
+  { value = "lb", label = "lb" },
+  { value = "af", label = "af" },
+  { value = "la", label = "la" },
+  { value = "ce", label = "ce" },
+  { value = "inh", label = "inh" },
+  { value = "chm", label = "chm" },
+]
+
+[params.target_lang]
+label = "Target language"
+type = "select"
+default = "en"
+options = [
+  { value = "zh", label = "zh" },
+  { value = "zh-tw", label = "zh-tw" },
+  { value = "en", label = "en" },
+  { value = "ja", label = "ja" },
+  { value = "ko", label = "ko" },
+  { value = "de", label = "de" },
+  { value = "es", label = "es" },
+  { value = "ru", label = "ru" },
+  { value = "fr", label = "fr" },
+  { value = "pt", label = "pt" },
+  { value = "it", label = "it" },
+  { value = "vi", label = "vi" },
+  { value = "id", label = "id" },
+  { value = "ms", label = "ms" },
+  { value = "th", label = "th" },
+  { value = "ar", label = "ar" },
+  { value = "nl", label = "nl" },
+  { value = "pl", label = "pl" },
+  { value = "tr", label = "tr" },
+  { value = "uk", label = "uk" },
+  { value = "el", label = "el" },
+  { value = "hu", label = "hu" },
+  { value = "ro", label = "ro" },
+  { value = "cs", label = "cs" },
+  { value = "sv", label = "sv" },
+  { value = "da", label = "da" },
+  { value = "fi", label = "fi" },
+  { value = "no", label = "no" },
+  { value = "hi", label = "hi" },
+  { value = "ta", label = "ta" },
+  { value = "te", label = "te" },
+  { value = "ne", label = "ne" },
+  { value = "fa", label = "fa" },
+  { value = "az", label = "az" },
+  { value = "kk", label = "kk" },
+  { value = "uz", label = "uz" },
+  { value = "mn", label = "mn" },
+  { value = "ug", label = "ug" },
+  { value = "be", label = "be" },
+  { value = "bg", label = "bg" },
+  { value = "sr", label = "sr" },
+  { value = "hr", label = "hr" },
+  { value = "bs", label = "bs" },
+  { value = "sl", label = "sl" },
+  { value = "sk", label = "sk" },
+  { value = "mk", label = "mk" },
+  { value = "lv", label = "lv" },
+  { value = "lt", label = "lt" },
+  { value = "ga", label = "ga" },
+  { value = "lb", label = "lb" },
+  { value = "af", label = "af" },
+  { value = "la", label = "la" },
+  { value = "ce", label = "ce" },
+  { value = "inh", label = "inh" },
+  { value = "chm", label = "chm" },
+]
+
+[params.domain_hint]
+label = "Domain hint"
+type = "text"
+note = "Optional: say what the picture is, in English, to steer the translation."
+
+[params.image_segment]
+label = "Skip subjects"
+type = "boolean"
+default = false
+note = "Leave the subjects (people, objects) in the picture alone and translate only the words around them."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "ap-southeast-1"
+options = [
+  { value = "ap-southeast-1", label = "Singapore" },
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

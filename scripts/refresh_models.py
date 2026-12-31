@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster and picture-edit TOMLs from Alibaba's picture lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit and picture-translation TOMLs from Alibaba's picture lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -224,6 +224,23 @@ def read_imageedit(docs):
     return regions_of(docs, "wanx2.1-imageedit", "wanx2-1-imageedit"), functions
 
 
+def read_translate(docs):
+    listing = fetch(docs, "model-list-image-generation")
+    ref = fetch(docs, "qwen-mt-image-api")
+    two, one = find(r"(?s)### Languages supported by qwen-mt-image-2\.0\n(.*?)### Languages supported by qwen-mt-image\n(.*)", ref, "2.0's languages").groups()
+    codes = [r.split("|")[3].strip() for r in re.findall(r"(?m)^\| .*", two)[2:]]
+    if not codes:
+        sys.exit("The reference no longer lists qwen-mt-image-2.0's languages")
+    rows = [[c.strip() for c in r.strip("|").split("|")] for r in re.findall(r"(?m)^\| .*", one.split("## ", 1)[0])[2:]]
+    found = {}
+    for model, slug, source, target in (("qwen-mt-image", "qwen-mt-image", [r[2] for r in rows if r[3] == "Supported"],
+                                         [r[2] for r in rows if r[4] == "Supported"]),
+                                        ("qwen-mt-image-2.0", "qwen-mt-image-2-0", codes, codes)):
+        if re.search(rf"\[{re.escape(model)}\]\(", listing):
+            found[model] = regions_of(docs, model, slug), source, target
+    return found
+
+
 def read_all(docs):
     listing = fetch(docs, "model-list-image-generation")
     pages = re.findall(r"\[(qwen-image-[\w.\-]+)\]\(/help/en/model-studio/([\w\-]+)\)", listing)
@@ -241,7 +258,7 @@ def read_all(docs):
         "agent": find(r"Qwen-Image ([\d.]+) defaults to `agent`", ref, "who defaults to agent").group(1),
     }
     models = {model: regions_of(docs, model, slug) for model, slug in pages}
-    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs)
+    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs)
 
 
 def q(s):
@@ -442,6 +459,17 @@ def render_imageedit(regions, functions, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def render_translate(model, regions, source, target, label, description):
+    label = label or ("Qwen-MT Image 2.0" if model.endswith("2.0") else "Qwen-MT Image")
+    description = description or f"{label}: translates the words in one picture into another language, through Alibaba Cloud Model Studio."
+    parts = [header(model, label, description).replace('prompt = "required"', 'prompt = "none"') + "max_images = 1\n",
+             select("source_lang", "Source language", "auto", [(c, c) for c in ["auto", *source]]),
+             select("target_lang", "Target language", "en", [(c, c) for c in target]),
+             '[params.domain_hint]\nlabel = "Domain hint"\ntype = "text"\nnote = "Optional: say what the picture is, in English, to steer the translation."\n',
+             boolean("image_segment", "Skip subjects", "false", "Leave the subjects (people, objects) in the picture alone and translate only the words around them.")]
+    return "\n".join(parts + address_params(regions))
+
+
 def render(model, regions, rules, label, description):
     ver = model.removeprefix("qwen-image-").split("-")[0]
     new = ver in rules["new"]
@@ -473,7 +501,7 @@ def render(model, regions, rules, label, description):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
-    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit = read_all(ap.parse_args().docs)
+    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate = read_all(ap.parse_args().docs)
     made = {}
     for model, regions in models.items():
         old = OUT / f"{model}.toml"
@@ -523,6 +551,14 @@ def main():
     else:
         old.unlink(missing_ok=True)
         (ENGINE / "profiles" / "standby" / "IMG" / "wanx2.1-imageedit.yaml").unlink(missing_ok=True)
+    for model in ("qwen-mt-image", "qwen-mt-image-2.0"):
+        old = OUT / f"{model}.toml"
+        if model in translate:
+            kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+            made[old] = render_translate(model, *translate[model], kept.get("label"), kept.get("description"))
+        else:
+            old.unlink(missing_ok=True)
+            (ENGINE / "profiles" / "standby" / "IMG" / f"{model}.yaml").unlink(missing_ok=True)
     for stale in OUT.glob("qwen-image-*.toml"):
         if stale not in made:
             stale.unlink()

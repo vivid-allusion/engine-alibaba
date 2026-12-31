@@ -92,6 +92,8 @@ def build_input(
         return _sketch_body(spec, parameters, prompt, item), warnings
     if spec.model == "wanx2.1-imageedit":
         return _imageedit_body(spec, parameters, prompt, item), warnings
+    if spec.model.startswith("qwen-mt-image"):
+        return _translate_body(spec, parameters, item), warnings
     if spec.model == "wanx-poster-generation-v1":
         return _poster_body(spec, parameters, prompt, item), warnings
     if spec.model.startswith("vidu/") and spec.model.endswith("_reference2image"):
@@ -214,6 +216,23 @@ def _imageedit_body(spec: EndpointSpec, parameters: dict, prompt: str, item: Inp
     if masked:
         inputs["mask_image_url"] = pictures[1]
     return {"input": inputs, "parameters": parameters}
+
+
+def _translate_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> dict:
+    pictures = item.reference_urls
+    if len(pictures) != 1:
+        raise EngineError(f"{spec.model} takes exactly 1 picture; {item.path.name} has {len(pictures)}")
+    source = parameters.get("source_lang", "auto")
+    target = parameters.get("target_lang", "en")
+    if source == target:
+        raise EngineError(f"{spec.model} cannot translate {source} into {target}: pick two different languages")
+    if spec.model == "qwen-mt-image" and "zh" not in (source, target) and "en" not in (source, target):
+        raise EngineError(f"{spec.model} needs Chinese (zh) or English (en) on one side, not {source} to {target}")
+    ext: dict[str, Any] = {}
+    if parameters.get("domain_hint"):
+        ext["domainHint"] = parameters["domain_hint"]
+    ext["config"] = {"imageSegment": parameters.get("image_segment", False)}
+    return {"input": {"image_url": _inline(pictures[0]), "source_lang": source, "target_lang": target, "ext": ext}}
 
 
 def _poster_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:

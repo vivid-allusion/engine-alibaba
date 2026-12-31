@@ -1,0 +1,79 @@
+id = "qwen-mt-image"
+label = "Qwen-MT Image"
+category = "IMG"
+platform = "alibaba"
+endpoint = "qwen-mt-image"
+description = "Qwen-MT Image: translates the words in one picture into another language, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "image"
+prompt = "none"
+max_images = 1
+
+[params.source_lang]
+label = "Source language"
+type = "select"
+default = "auto"
+options = [
+  { value = "auto", label = "auto" },
+  { value = "zh", label = "zh" },
+  { value = "en", label = "en" },
+  { value = "ko", label = "ko" },
+  { value = "ja", label = "ja" },
+  { value = "ru", label = "ru" },
+  { value = "es", label = "es" },
+  { value = "fr", label = "fr" },
+  { value = "pt", label = "pt" },
+  { value = "it", label = "it" },
+  { value = "de", label = "de" },
+  { value = "vi", label = "vi" },
+]
+
+[params.target_lang]
+label = "Target language"
+type = "select"
+default = "en"
+options = [
+  { value = "zh", label = "zh" },
+  { value = "en", label = "en" },
+  { value = "ko", label = "ko" },
+  { value = "ja", label = "ja" },
+  { value = "ru", label = "ru" },
+  { value = "es", label = "es" },
+  { value = "fr", label = "fr" },
+  { value = "pt", label = "pt" },
+  { value = "it", label = "it" },
+  { value = "vi", label = "vi" },
+  { value = "ms", label = "ms" },
+  { value = "th", label = "th" },
+  { value = "id", label = "id" },
+  { value = "ar", label = "ar" },
+]
+
+[params.domain_hint]
+label = "Domain hint"
+type = "text"
+note = "Optional: say what the picture is, in English, to steer the translation."
+
+[params.image_segment]
+label = "Skip subjects"
+type = "boolean"
+default = false
+note = "Leave the subjects (people, objects) in the picture alone and translate only the words around them."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "cn-beijing"
+options = [
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."
