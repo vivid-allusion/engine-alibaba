@@ -5,11 +5,11 @@
 Engine for **Alibaba Cloud Model Studio** (https://www.alibabacloud.com/help/en/model-studio/): video, picture and
 speech models through one key, `ALIBABA_API_KEY`.
 
-One TOML per model under `engine_alibaba/endpoints/`, 61 in all, written from each model's own page:
+One TOML per model under `engine_alibaba/endpoints/`, 67 in all, written from each model's own page:
 
 | Kind | Models |
 |---|---|
-| Video (20) | HappyWan, HappyWan Prime, Wan 2.7, HappyHorse 1.0 and 1.1, PixVerse v6, Vidu Q2 and Q3 |
+| Video (26) | HappyWan, HappyWan Prime, Wan 2.7, HappyHorse 1.0 and 1.1, PixVerse v6, Vidu Q2 and Q3 |
 | Pictures (31) | Wan 2.0 to 2.7, Qwen-Image 2.0 to 3.5, Z-Image Turbo, Kling v3 and v4, Vidu |
 | Speech (10) | Qwen-Audio-TTS 3.0 and 3.1, Qwen3-TTS Flash, CosyVoice v2, v3 and v3.5 |
 

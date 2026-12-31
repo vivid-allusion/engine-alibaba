@@ -1,9 +1,9 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase and PixVerse v6 video TOMLs from Alibaba's lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video and Vidu image-to-video TOMLs from Alibaba's lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
 
-Nothing is written unless every page was read and the lists name a Qwen-Image, a Wan 2.7/2.6, a Kling and a Vidu model, and the video lists a PixVerse v6 model.
+Nothing is written unless every page was read and the lists name a Qwen-Image, a Wan 2.7/2.6, a Kling and a Vidu model, and the video lists a PixVerse v6 and a Vidu image-to-video model.
 """
 import argparse
 import json
@@ -59,6 +59,10 @@ KLING = {  # model: label of a new file
 VIDU = {  # model: label of a new file
     "vidu-image": "Vidu Image", "vidu-image-pro": "Vidu Image Pro", "vidu-image-lite": "Vidu Image Lite",
     "viduq2-fast": "Vidu Q2 Fast Image", "viduq2-pro": "Vidu Q2 Pro Image", "viduq3-fast": "Vidu Q3 Fast Image",
+}
+VIDU_I2V = {  # model: label of a new file
+    "viduq4-preview": "Vidu Q4 Preview", "viduq3-pro-fast": "Vidu Q3 Pro Fast", "viduq3-pro": "Vidu Q3 Pro",
+    "viduq3-turbo": "Vidu Q3 Turbo", "viduq2-pro": "Vidu Q2 Pro", "viduq2-turbo": "Vidu Q2 Turbo",
 }
 PIXVERSE = {  # kind: reference page, extra [general] lines
     "t2v": ("pixverse-text-to-video-api-reference", ""),
@@ -195,6 +199,24 @@ def read_vidu(docs, english):
     return vidu
 
 
+def read_vidu_i2v(docs):
+    listing = fetch(docs, "model-list-video-generation", zh=True)
+    pages = {m: slug for m, slug in re.findall(r"\[vidu/([\w.\-]+?)\\?_img2video\]\(/zh/model-studio/([\w\-]+)\)", listing)
+             if m in VIDU_I2V}
+    if not pages:
+        sys.exit("The China video list has no Vidu image-to-video entry; nothing changed")
+    ref = fetch(docs, "vidu-image-to-video-api-reference", zh=True).replace("\\", "")
+    audio = find(r"<strong>audio</strong>[^\n]*\n\s*<strong>支持模型</strong>：([^\n]*)", ref, "which Vidu models make sound").group(1)
+    vidu = {}
+    for model, slug in pages.items():
+        name = f"vidu/{model}_img2video"
+        res = find(rf"- {name}：可选值：([^。\n]+)。默认值为`(\w+)`", ref, f"{model}'s resolutions")
+        duration = find(rf"- {name}：取值为\[(\d+), (\d+)]之间的整数，默认值为(\d+)", ref, f"{model}'s duration")
+        vidu[model] = (regions_of(docs, model, slug, zh=True), res.group(1).split("、"), res.group(2), duration.groups(),
+                       name in re.findall(r"[\w./\-]+", audio))
+    return vidu
+
+
 def read_sketch(docs):
     if not re.search(r"\[wanx-sketch-to-image-lite\]\(", fetch(docs, "model-list-image-generation", zh=True)):
         return None
@@ -291,7 +313,7 @@ def read_all(docs):
         "agent": find(r"Qwen-Image ([\d.]+) defaults to `agent`", ref, "who defaults to agent").group(1),
     }
     models = {model: regions_of(docs, model, slug) for model, slug in pages}
-    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs), read_pixverse(docs)
+    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs), read_pixverse(docs), read_vidu_i2v(docs)
 
 
 def q(s):
@@ -530,6 +552,22 @@ def render_pixverse(kind, regions, top, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def render_vidu_i2v(model, regions, res, res_default, duration, audio, label, description):
+    label = label or f"{VIDU_I2V[model]} Image to Video"
+    description = description or f"{VIDU_I2V[model]} video from one picture through Alibaba Cloud Model Studio (Beijing only)."
+    low, high, default = duration
+    parts = [header(f"{model}-img2video", label, description, f"vidu/{model}_img2video")
+             .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')
+             .replace('prompt = "required"', 'prompt = "optional"')
+             + 'image_url_param = "image_urls"\nmedia_lists = ["image_urls"]\nduration_param_name = "duration"\n',
+             select("resolution", "Resolution", res_default, [(v, v) for v in res], "Output resolution."),
+             f'[params.duration]\nlabel = "Duration"\ntype = "integer"\ndefault = {default}\nmin = {low}\nmax = {high}\nnote = "Seconds."\n']
+    if audio:
+        parts.append(boolean("audio", "Audio", "false", "Generate sound with the video."))
+    parts += [boolean("watermark", "Watermark", "false", "Add a watermark."), SEED]
+    return "\n".join(parts + address_params(regions))
+
+
 def render(model, regions, rules, label, description):
     ver = model.removeprefix("qwen-image-").split("-")[0]
     new = ver in rules["new"]
@@ -561,7 +599,7 @@ def render(model, regions, rules, label, description):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
-    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse = read_all(ap.parse_args().docs)
+    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse, vidu_i2v = read_all(ap.parse_args().docs)
     made = {}
     for model, regions in models.items():
         old = OUT / f"{model}.toml"
@@ -631,6 +669,13 @@ def main():
         if kind in pixverse:
             kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
             made[old] = render_pixverse(kind, *pixverse[kind], kept.get("label"), kept.get("description"))
+        else:
+            old.unlink(missing_ok=True)
+    for model in VIDU_I2V:
+        old = ENGINE / "endpoints" / "VID-Models" / f"{model}-img2video.toml"
+        if model in vidu_i2v:
+            kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+            made[old] = render_vidu_i2v(model, *vidu_i2v[model], kept.get("label"), kept.get("description"))
         else:
             old.unlink(missing_ok=True)
     for stale in OUT.glob("qwen-image-*.toml"):
