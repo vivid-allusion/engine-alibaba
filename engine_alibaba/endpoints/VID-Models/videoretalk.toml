@@ -1,0 +1,42 @@
+id = "videoretalk"
+label = "VideoRetalk"
+category = "VID"
+platform = "alibaba"
+endpoint = "videoretalk"
+description = "VideoRetalk: the mouth of the person in a clip follows a new sound, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "video"
+prompt = "none"
+slots = ["reference_video", "reference_audio", "reference_image"]
+
+[params.video_extension]
+label = "Video extension"
+type = "boolean"
+default = false
+note = "Loop the clip, played backward then forward, to match a longer sound."
+
+[params.query_face_threshold]
+label = "Face match"
+type = "integer"
+default = 170
+min = 120
+max = 200
+note = "How strictly the face picture must match; larger is stricter. Only with a face picture."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "cn-beijing"
+options = [
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

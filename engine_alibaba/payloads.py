@@ -149,6 +149,8 @@ def build_input(
         return _s2v_body(spec, parameters, item), warnings
     if spec.model.startswith("wan2.2-animate-"):
         return _animate_body(spec, parameters, item), warnings
+    if spec.model == "videoretalk":
+        return _videoretalk_body(spec, parameters, item), warnings
     if re.match(r"wanx?2\.[12]-(t2v|i2v|kf2v)-", spec.model):
         return _wan21_video_body(spec, parameters, prompt, item), warnings
     if spec.model == "wan2.5-i2v-preview":
@@ -516,6 +518,20 @@ def _animate_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> dict
     inputs = {"image_url": pictures[0], "video_url": clips[0]}
     if "watermark" in parameters:
         inputs["watermark"] = parameters.pop("watermark")
+    return {"input": inputs, "parameters": parameters}
+
+
+def _videoretalk_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> dict:
+    references = item.references or {}
+    pictures = [*item.reference_urls, *references.get("reference_image", [])]
+    clips, sounds = references.get("reference_video", []), references.get("reference_audio", [])
+    if len(clips) != 1 or len(sounds) != 1 or len(pictures) > 1:
+        raise EngineError(f"{spec.model} takes 1 clip, 1 sound and at most 1 picture; {item.path.name} has {len(clips)}, {len(sounds)} and {len(pictures)}")
+    inputs = {"video_url": clips[0], "audio_url": sounds[0]}
+    if pictures:
+        inputs["ref_image_url"] = pictures[0]
+    else:
+        parameters.pop("query_face_threshold", None)
     return {"input": inputs, "parameters": parameters}
 
 

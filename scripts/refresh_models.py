@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Vidu reference-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video, Wan 2.6 reference-to-video, Wan 2.5 text-to-video, Wan 2.5 image-to-video, Wan 2.2 speech-to-video, Wan 2.2 Animate Move and Mix, Wan 3.0 video and CosyVoice v3.5 and v3 speech TOMLs from Alibaba's lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Vidu reference-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video, Wan 2.6 reference-to-video, Wan 2.5 text-to-video, Wan 2.5 image-to-video, Wan 2.2 speech-to-video, Wan 2.2 Animate Move and Mix, VideoRetalk, Wan 3.0 video and CosyVoice v3.5 and v3 speech TOMLs from Alibaba's lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -471,6 +471,16 @@ def read_animate(docs):
     return animate
 
 
+def read_videoretalk(docs):
+    page = re.search(r"\[videoretalk\]\(/help/en/model-studio/([\w\-]+)\)", fetch(docs, "model-list-video-generation"))
+    if not page:
+        return ()
+    ref = fetch(docs, "videoretalk-api")
+    find(r"api/v1/services/aigc/image2video/video-synthesis", ref, "VideoRetalk's address")
+    low, high = find(r"Range: (\d+)-(\d+)", ref, "the face threshold's range").groups()
+    return regions_of(docs, "videoretalk", page.group(1)), low, high
+
+
 def read_wan21(docs, these=WAN21):
     pages = {m: slug for m, slug in re.findall(r"\[(wanx?2\.[125]-[\w\-]+)\]\(/help/en/model-studio/([\w\-]+)\)",
                                                 fetch(docs, "model-list-video-generation")) if m in these}
@@ -568,7 +578,7 @@ def read_all(docs):
         "agent": find(r"Qwen-Image ([\d.]+) defaults to `agent`", ref, "who defaults to agent").group(1),
     }
     models = {model: regions_of(docs, model, slug) for model, slug in pages}
-    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs), unsaved(read_pixverse, docs), {m: unsaved(lambda d: read_pixverse_zh(d, m), docs) for m in PIXVERSE_ZH}, unsaved(read_vidu_i2v, docs), unsaved(read_vidu_r2v, docs), unsaved(read_wan3, docs), unsaved(read_lipsync, docs), unsaved(read_motioncontrol, docs), unsaved(read_upscale, docs), unsaved(read_wan21, docs), unsaved(read_wan26, docs), unsaved(lambda d: read_wan21(d, WAN22_I2V), docs), unsaved(lambda d: read_wan21(d, WAN25_T2V), docs), unsaved(read_wan25_i2v, docs), unsaved(read_wan22_s2v, docs), unsaved(read_animate, docs), unsaved(read_cosyvoice, docs)
+    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs), unsaved(read_pixverse, docs), {m: unsaved(lambda d: read_pixverse_zh(d, m), docs) for m in PIXVERSE_ZH}, unsaved(read_vidu_i2v, docs), unsaved(read_vidu_r2v, docs), unsaved(read_wan3, docs), unsaved(read_lipsync, docs), unsaved(read_motioncontrol, docs), unsaved(read_upscale, docs), unsaved(read_wan21, docs), unsaved(read_wan26, docs), unsaved(lambda d: read_wan21(d, WAN22_I2V), docs), unsaved(lambda d: read_wan21(d, WAN25_T2V), docs), unsaved(read_wan25_i2v, docs), unsaved(read_wan22_s2v, docs), unsaved(read_animate, docs), unsaved(read_videoretalk, docs), unsaved(read_cosyvoice, docs)
 
 
 def q(s):
@@ -1032,6 +1042,19 @@ def render_animate(model, regions, modes, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def render_videoretalk(regions, low, high, label, description):
+    label = label or "VideoRetalk"
+    description = description or f"{label}: the mouth of the person in a clip follows a new sound, through Alibaba Cloud Model Studio."
+    parts = [header("videoretalk", label, description)
+             .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')
+             .replace('prompt = "required"', 'prompt = "none"')
+             + 'slots = ["reference_video", "reference_audio", "reference_image"]\n',
+             boolean("video_extension", "Video extension", "false", "Loop the clip, played backward then forward, to match a longer sound."),
+             f'[params.query_face_threshold]\nlabel = "Face match"\ntype = "integer"\ndefault = 170\nmin = {low}\nmax = {high}\n'
+             'note = "How strictly the face picture must match; larger is stricter. Only with a face picture."\n']
+    return "\n".join(parts + address_params(regions))
+
+
 def render_wan21(model, regions, sizes, res, durations, default, label, description):
     label = label or (WAN21 | WAN22_I2V | WAN25_T2V)[model]
     kind = model.split("-")[1]
@@ -1146,7 +1169,7 @@ def render(model, regions, rules, label, description):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
-    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse, pixverse_zh, vidu_i2v, vidu_r2v, wan3, lipsync, motioncontrol, upscale, wan21, wan26, wan22_i2v, wan25_t2v, wan25_i2v, wan22_s2v, animate, cosyvoice = read_all(ap.parse_args().docs)
+    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse, pixverse_zh, vidu_i2v, vidu_r2v, wan3, lipsync, motioncontrol, upscale, wan21, wan26, wan22_i2v, wan25_t2v, wan25_i2v, wan22_s2v, animate, videoretalk, cosyvoice = read_all(ap.parse_args().docs)
     made = {}
     for model, regions in models.items():
         old = OUT / f"{model}.toml"
@@ -1303,6 +1326,12 @@ def main():
             made[old] = render_animate(model, *animate[model], kept.get("label"), kept.get("description"))
         else:
             old.unlink(missing_ok=True)
+    old = ENGINE / "endpoints" / "VID-Models" / "videoretalk.toml"
+    if videoretalk:
+        kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+        made[old] = render_videoretalk(*videoretalk, kept.get("label"), kept.get("description"))
+    elif videoretalk is not None:
+        old.unlink(missing_ok=True)
     for model in COSYVOICE if cosyvoice is not None else ():
         old = ENGINE / "endpoints" / "AUD-Models" / f"{model}.toml"
         if model in cosyvoice:

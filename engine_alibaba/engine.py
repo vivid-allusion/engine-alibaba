@@ -260,7 +260,7 @@ class Engine:
             path = I2I_TASK_PATH
         if spec.model == "wanx-poster-generation-v1":
             path = T2I_TASK_PATH
-        if spec.model.startswith(("wan2.1-kf2v", "wanx2.1-kf2v", "wan2.2-kf2v", "wan2.2-s2v", "wan2.2-animate-")):
+        if spec.model.startswith(("wan2.1-kf2v", "wanx2.1-kf2v", "wan2.2-kf2v", "wan2.2-s2v", "wan2.2-animate-", "videoretalk")):
             path = KF2V_PATH
         job = tasks.submit(self._make_request(prefix, retries=0), path, {"model": spec.api_model or spec.model, **payload},
                            headers=headers, emit=self._emit, prefix=prefix)
