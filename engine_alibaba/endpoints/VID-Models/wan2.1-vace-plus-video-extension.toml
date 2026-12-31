@@ -1,0 +1,59 @@
+id = "wan2.1-vace-plus-video-extension"
+label = "Wan 2.1 VACE Plus Video Extension"
+category = "VID"
+platform = "alibaba"
+endpoint = "wan2.1-vace-plus-video-extension"
+description = "Wan 2.1 VACE Plus Video Extension: a video continued from or between frames and clips, by words, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "video"
+prompt = "required"
+slots = ["first_frame", "last_frame", "first_clip", "last_clip", "reference_video"]
+api_model = "wan2.1-vace-plus"
+max_prompt = 800
+
+[params.control_condition]
+label = "Control condition"
+type = "select"
+default = "posebodyface"
+options = [
+  { value = "posebodyface", label = "posebodyface" },
+  { value = "depth", label = "depth" },
+]
+note = "With a reference_video only: what to take from its motion."
+
+[params.prompt_extend]
+label = "Prompt extend"
+type = "boolean"
+default = true
+note = "Let Alibaba rewrite the words before filming."
+
+[params.watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Add a watermark."
+
+[params.seed]
+label = "Seed"
+type = "integer"
+min = 0
+max = 2147483647
+note = "Random when empty."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "ap-southeast-1"
+options = [
+  { value = "ap-southeast-1", label = "Singapore" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

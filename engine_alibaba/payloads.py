@@ -122,6 +122,8 @@ def build_input(
         return _vace_edit_body(spec, parameters, prompt, item), warnings
     if spec.model in ("wan2.1-vace-plus-video-outpainting", "wanx2.1-vace-plus-video-outpainting"):
         return _vace_outpaint_body(spec, parameters, prompt, item), warnings
+    if spec.model in ("wan2.1-vace-plus-video-extension", "wanx2.1-vace-plus-video-extension"):
+        return _vace_extend_body(spec, parameters, prompt, item), warnings
     if spec.model.startswith("qwen-mt-image"):
         return _translate_body(spec, parameters, item), warnings
     if spec.model == "image-erase-completion":
@@ -332,6 +334,22 @@ def _vace_outpaint_body(spec: EndpointSpec, parameters: dict, prompt: str, item:
         raise EngineError(f"{spec.model} would widen nothing: all four scales are 1.0 in {item.path.name}")
     parameters.update(scales)
     return {"input": {"prompt": prompt, "function": "video_outpainting", "video_url": clips[0]}, "parameters": parameters}
+
+
+def _vace_extend_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
+    slots = item.references or {}
+    inputs = {"prompt": prompt, "function": "video_extension"}
+    for slot, key in (("first_frame", "first_frame_url"), ("last_frame", "last_frame_url"), ("first_clip", "first_clip_url"),
+                      ("last_clip", "last_clip_url"), ("reference_video", "video_url")):
+        if len(slots.get(slot, [])) > 1:
+            raise EngineError(f"{spec.model} takes 1 {slot}; {item.path.name} has {len(slots[slot])}")
+        if slots.get(slot):
+            inputs[key] = slots[slot][0]
+    if not set(inputs) & {"first_frame_url", "last_frame_url", "first_clip_url", "last_clip_url"}:
+        raise EngineError(f"{spec.model} needs a first or last frame or clip; {item.path.name} has none")
+    if "video_url" not in inputs:
+        parameters.pop("control_condition", None)
+    return {"input": inputs, "parameters": parameters}
 
 
 def _translate_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> dict:

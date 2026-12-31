@@ -337,12 +337,18 @@ def read_vace(docs):
     find(r"The value for video outpainting is `video_outpainting`", outpaint, "the function video_outpainting")
     outpaint = (find(r"maximum length is (\d+) characters", outpaint, "how long a video outpainting prompt may be").group(1),
                 *find(r"(?s)top\\_scale</strong>.*?range \\\[([\d.]+), ([\d.]+)\]", outpaint, "the video outpainting scale range").groups())
+    extend = find(r'(?s)<Tab title="Video extension">(.*?)</Tab>', reference, "the video extension").group(1)
+    find(r"Video extension is set to `video_extension`", extend, "the function video_extension")
+    extend = (find(r"maximum length is (\d+) characters", extend, "how long a video extension prompt may be").group(1),
+              re.findall(r"- `(\w+)`: ", find(r"(?s)control\\_condition</strong>(.*?)<strong>duration", extend, "the video extension control conditions").group(1)))
+    if not extend[1]:
+        sys.exit("The video extension no longer lists its control conditions; nothing changed")
     repaint = find(r'(?s)<Tab title="Video repainting">(.*?)</Tab>', reference, "the video repainting").group(1)
     find(r"Video repainting is set to `video_repainting`", repaint, "the function video_repainting")
     conditions = re.findall(r"- `(\w+)`: ", find(r"(?s)control\\_condition</strong>(.*?)<strong>strength", repaint, "the control conditions").group(1))
     if not conditions:
         sys.exit("The video repainting no longer lists its control conditions; nothing changed")
-    return {model: (regions_of(docs, model, slug), most, longest, default, sizes, conditions, edit, outpaint) for model, slug in pages}
+    return {model: (regions_of(docs, model, slug), most, longest, default, sizes, conditions, edit, outpaint, extend) for model, slug in pages}
 
 
 def read_translate(docs):
@@ -888,6 +894,20 @@ def render_vace_outpaint(model, regions, longest, low, high, label, description)
     return "\n".join(parts + address_params(regions))
 
 
+def render_vace_extend(model, regions, longest, conditions, label, description):
+    label = label or f"{model.split('2.1')[0].capitalize()} 2.1 VACE Plus Video Extension"
+    description = description or f"{label}: a video continued from or between frames and clips, by words, through Alibaba Cloud Model Studio."
+    head = (header(model, label, description, f"{model}-video-extension").replace(f'id = "{model}"', f'id = "{model}-video-extension"')
+            .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"'))
+    parts = [head + 'slots = ["first_frame", "last_frame", "first_clip", "last_clip", "reference_video"]\n'
+             f'api_model = {q(model)}\nmax_prompt = {longest}\n',
+             select("control_condition", "Control condition", "posebodyface", [(c, c) for c in conditions],
+                    "With a reference_video only: what to take from its motion."),
+             boolean("prompt_extend", "Prompt extend", "true", "Let Alibaba rewrite the words before filming."),
+             boolean("watermark", "Watermark", "false", "Add a watermark."), SEED]
+    return "\n".join(parts + address_params(regions))
+
+
 def render_translate(model, regions, source, target, label, description):
     label = label or ("Qwen-MT Image 2.0" if model.endswith("2.0") else "Qwen-MT Image")
     description = description or f"{label}: translates the words in one picture into another language, through Alibaba Cloud Model Studio."
@@ -1314,6 +1334,12 @@ def main():
         if model in vace:
             kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
             made[old] = render_vace_outpaint(model, vace[model][0], *vace[model][7], kept.get("label"), kept.get("description"))
+        else:
+            old.unlink(missing_ok=True)
+        old = old.with_name(f"{model}-video-extension.toml")
+        if model in vace:
+            kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+            made[old] = render_vace_extend(model, vace[model][0], *vace[model][8], kept.get("label"), kept.get("description"))
         else:
             old.unlink(missing_ok=True)
     for model, regions in wan.items():

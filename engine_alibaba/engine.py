@@ -458,7 +458,7 @@ def _addresses(inputs: dict) -> list[tuple[dict | list, str | int]]:
     found = [(entry, "url") for entry in inputs.get("media", []) if "url" in entry]
     found += [(part, "image") for turn in inputs.get("messages", []) for part in turn["content"] if "image" in part]
     found += [(inputs, key) for key in ("audio_url", "base_image_url", "mask_image_url", "image_url", "mask_url", "foreground_url",
-                                  "img_url", "first_frame_url", "last_frame_url", "video_url", "mask_video_url") if key in inputs]
+                                  "img_url", "first_frame_url", "last_frame_url", "first_clip_url", "last_clip_url", "video_url", "mask_video_url") if key in inputs]
     pictures = inputs.get("ref_images_url", [])
     found += [(pictures, i) for i in range(len(pictures))]
     return found
