@@ -333,7 +333,12 @@ def read_vace(docs):
     find(r"The value for video outpainting is `video_outpainting`", outpaint, "the function video_outpainting")
     outpaint = (find(r"maximum length is (\d+) characters", outpaint, "how long a video outpainting prompt may be").group(1),
                 *find(r"(?s)top\\_scale</strong>.*?range \\\[([\d.]+), ([\d.]+)\]", outpaint, "the video outpainting scale range").groups())
-    return {model: (regions_of(docs, model, slug), most, longest, default, sizes, edit, outpaint) for model, slug in pages}
+    repaint = find(r'(?s)<Tab title="Video repainting">(.*?)</Tab>', reference, "the video repainting").group(1)
+    find(r"Video repainting is set to `video_repainting`", repaint, "the function video_repainting")
+    conditions = re.findall(r"- `(\w+)`: ", find(r"(?s)control\\_condition</strong>(.*?)<strong>strength", repaint, "the control conditions").group(1))
+    if not conditions:
+        sys.exit("The video repainting no longer lists its control conditions; nothing changed")
+    return {model: (regions_of(docs, model, slug), most, longest, default, sizes, conditions, edit, outpaint) for model, slug in pages}
 
 
 def read_translate(docs):
@@ -779,14 +784,20 @@ def render_imageedit(regions, functions, label, description):
     return "\n".join(parts + address_params(regions))
 
 
-def render_vace(model, regions, most, longest, default, sizes, label, description):
+def render_vace(model, regions, most, longest, default, sizes, conditions, label, description):
     label = label or f"{model.split('2.1')[0].capitalize()} 2.1 VACE Plus"
     description = description or f"{label}: video from words and 1 to {most} reference pictures, through Alibaba Cloud Model Studio."
     parts = [header(model, label, description)
              .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')
-             + f'image_url_param = "image_urls"\nmedia_lists = ["image_urls"]\nmax_images = {most}\nmax_prompt = {longest}\n',
+             + f'image_url_param = "image_urls"\nmedia_lists = ["image_urls"]\nslots = ["reference_video"]\nmax_images = {most}\nmax_prompt = {longest}\n',
+             select("function", "Function", "image_reference", [(f, f) for f in ("image_reference", "video_repainting")],
+                    "video_repainting films the reference_video anew, with at most 1 picture."),
              size_param(default, [(f"{w}*{h}", f"{w}×{h} ({ratio})") for w, h, ratio in sizes], "Output size."),
              boolean("last_picture_background", "Last picture is the background", "false", "Off: every picture is a subject."),
+             select("control_condition", "Control condition", conditions[0], [(c, c) for c in conditions],
+                    "video_repainting only: what to take from the clip."),
+             '[params.strength]\nlabel = "Strength"\ntype = "number"\ndefault = 1.0\nmin = 0\nmax = 1\n'
+             'note = "video_repainting only: how closely to follow the clip."\n',
              boolean("prompt_extend", "Prompt extend", "true", "Let Alibaba rewrite the words before filming."),
              boolean("watermark", "Watermark", "false", "Add a watermark."), SEED]
     return "\n".join(parts + address_params(regions))
@@ -1180,19 +1191,19 @@ def main():
         old = ENGINE / "endpoints" / "VID-Models" / f"{model}.toml"
         if model in vace:
             kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
-            made[old] = render_vace(model, *vace[model][:5], kept.get("label"), kept.get("description"))
+            made[old] = render_vace(model, *vace[model][:6], kept.get("label"), kept.get("description"))
         else:
             old.unlink(missing_ok=True)
         old = old.with_name(f"{model}-video-edit.toml")
         if model in vace:
             kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
-            made[old] = render_vace_edit(model, vace[model][0], *vace[model][5], kept.get("label"), kept.get("description"))
+            made[old] = render_vace_edit(model, vace[model][0], *vace[model][6], kept.get("label"), kept.get("description"))
         else:
             old.unlink(missing_ok=True)
         old = old.with_name(f"{model}-video-outpainting.toml")
         if model in vace:
             kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
-            made[old] = render_vace_outpaint(model, vace[model][0], *vace[model][6], kept.get("label"), kept.get("description"))
+            made[old] = render_vace_outpaint(model, vace[model][0], *vace[model][7], kept.get("label"), kept.get("description"))
         else:
             old.unlink(missing_ok=True)
     for model, regions in wan.items():

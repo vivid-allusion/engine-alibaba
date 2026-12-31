@@ -272,6 +272,20 @@ def _imageedit_body(spec: EndpointSpec, parameters: dict, prompt: str, item: Inp
 
 def _vace_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
     pictures = list(item.reference_urls)
+    if parameters.pop("function", "image_reference") == "video_repainting":
+        clips = (item.references or {}).get("reference_video", [])
+        if len(clips) != 1:
+            raise EngineError(f"{spec.model} video_repainting takes 1 reference_video; {item.path.name} has {len(clips)}")
+        if len(pictures) > 1:
+            raise EngineError(f"{spec.model} video_repainting takes at most 1 picture; {item.path.name} has {len(pictures)}")
+        for key in ("size", "last_picture_background"):
+            parameters.pop(key, None)
+        inputs = {"prompt": prompt, "function": "video_repainting", "video_url": clips[0]}
+        if pictures:
+            inputs["ref_images_url"] = pictures
+        return {"input": inputs, "parameters": parameters}
+    parameters.pop("control_condition", None)
+    parameters.pop("strength", None)
     if not 1 <= len(pictures) <= spec.max_images:
         raise EngineError(f"{spec.model} takes 1 to {spec.max_images} pictures; {item.path.name} has {len(pictures)}")
     roles = ["obj"] * len(pictures)

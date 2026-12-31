@@ -13,8 +13,19 @@ kind = "video"
 prompt = "required"
 image_url_param = "image_urls"
 media_lists = ["image_urls"]
+slots = ["reference_video"]
 max_images = 3
 max_prompt = 800
+
+[params.function]
+label = "Function"
+type = "select"
+default = "image_reference"
+options = [
+  { value = "image_reference", label = "image_reference" },
+  { value = "video_repainting", label = "video_repainting" },
+]
+note = "video_repainting films the reference_video anew, with at most 1 picture."
 
 [params.size]
 label = "Size"
@@ -34,6 +45,26 @@ label = "Last picture is the background"
 type = "boolean"
 default = false
 note = "Off: every picture is a subject."
+
+[params.control_condition]
+label = "Control condition"
+type = "select"
+default = "posebodyface"
+options = [
+  { value = "posebodyface", label = "posebodyface" },
+  { value = "posebody", label = "posebody" },
+  { value = "depth", label = "depth" },
+  { value = "scribble", label = "scribble" },
+]
+note = "video_repainting only: what to take from the clip."
+
+[params.strength]
+label = "Strength"
+type = "number"
+default = 1.0
+min = 0
+max = 1
+note = "video_repainting only: how closely to follow the clip."
 
 [params.prompt_extend]
 label = "Prompt extend"
