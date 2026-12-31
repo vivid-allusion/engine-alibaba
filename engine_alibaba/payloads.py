@@ -76,7 +76,7 @@ def build_input(
     elif spec.model == "pixverse/pixverse-v7-r2v":
         parameters["aspect_ratio"] = parameters.pop("ratio", "16:9")
         parameters["duration"] = _to_int(parameters.get("duration", 5))
-    elif spec.model in ("pixverse/pixverse-v5.6-t2v", "pixverse/pixverse-v5.6-kf2v"):
+    elif spec.model in ("pixverse/pixverse-v5.6-t2v", "pixverse/pixverse-v5.6-it2v", "pixverse/pixverse-v5.6-kf2v"):
         tier = parameters.get("resolution", "720P")
         if spec.model == "pixverse/pixverse-v5.6-t2v":
             ratio = parameters.pop("ratio", "16:9")
