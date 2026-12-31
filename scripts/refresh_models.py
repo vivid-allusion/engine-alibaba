@@ -14,6 +14,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent)); from wan27_video import read_wan27_video, render_wan27_video  # -I leaves the script's folder off the path
+from refresh_other_tts import run as refresh_other_tts
 
 BASE = "https://www.alibabacloud.com/help/en/model-studio/"
 BASE_ZH = "https://help.aliyun.com/zh/model-studio/"  # the only list with the Kling pictures and most Vidu ones
@@ -1523,6 +1524,7 @@ def main():
             f"{m}-reference2image" for m in VIDU.keys() - vidu.keys()}:
         (OUT / f"{model}.toml").unlink(missing_ok=True)
         (ENGINE / "profiles" / "standby" / "IMG" / f"{model}.yaml").unlink(missing_ok=True)
+    made.update(refresh_other_tts(ap.parse_args().docs, ENGINE, (fetch, find, regions_of, REGIONS)))
     for path, text in made.items():
         path.write_text(text, encoding="utf-8")
 

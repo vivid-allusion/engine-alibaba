@@ -87,11 +87,6 @@ type = "text"
 list = true
 note = "One language code, such as en or zh."
 
-[params.instruction]
-label = "Instruction"
-type = "text"
-note = "Dialect, emotion or role, for voices that support it."
-
 [params.enable_aigc_tag]
 label = "AIGC tag"
 type = "boolean"
