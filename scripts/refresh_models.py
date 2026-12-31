@@ -1,9 +1,9 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, portrait-style-repaint, inpainting, virtual-model, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Vidu reference-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video, Wan 2.6 reference-to-video, Wan 2.5 text-to-video, Wan 2.5 image-to-video, Wan 2.2 speech-to-video, Wan 2.2 Animate Move and Mix, VideoRetalk, Wan 3.0 video, HappyWan video and CosyVoice v3.5 and v3 speech TOMLs from Alibaba's lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, portrait-style-repaint, inpainting, virtual-model, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Vidu reference-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video, Wan 2.6 reference-to-video, Wan 2.5 text-to-video, Wan 2.5 image-to-video, Wan 2.2 speech-to-video, Wan 2.2 Animate Move and Mix, VideoRetalk, Wan 3.0 video, HappyWan video, HappyHorse video and CosyVoice v3.5 and v3 speech TOMLs from Alibaba's lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
 
-Nothing is written unless every page was read and the lists name a Qwen-Image, a Wan 2.7/2.6, a Kling and a Vidu model, and the video lists a HappyWan, a PixVerse v6 and a Vidu image-to-video model.
+Nothing is written unless every page was read and the lists name a Qwen-Image, a Wan 2.7/2.6, a Kling and a Vidu model, and the video lists a HappyWan, a HappyHorse, a PixVerse v6 and a Vidu image-to-video model.
 """
 import argparse
 import json
@@ -57,6 +57,12 @@ I2I_SIZES = [("auto", "Auto"), ("1280*1280", "1280×1280 (1:1)"), ("1024*1024", 
 
 
 HAPPYWAN = {"happywan": "HappyWan", "happywan-prime": "HappyWan Prime", "happywan-prime-us": "HappyWan Prime US"}  # model: label of a new file
+HAPPYHORSE = {  # kind: reference page, label of a new file, what a new file makes video from, prompt, slots
+    "t2v": ("text-to-video", "T2V", "video from words", "required", []),
+    "i2v": ("image-to-video", "I2V", "video from a first frame", "optional", ["first_frame"]),
+    "r2v": ("reference-to-video", "R2V", "video from reference pictures", "required", ["reference_image"]),
+    "video-edit": ("video-edit", "Video Edit", "video edit: a clip changed by words", "required", ["reference_video", "reference_image"]),
+}
 KLING = {  # model: label of a new file
     "kling-v4-image-generation": "Kling v4 Image", "kling-v4-long-image-generation": "Kling v4 Long Image",
     "kling-v3-image-generation": "Kling v3 Image", "kling-v3-omni-image-generation": "Kling v3 Omni Image",
@@ -584,6 +590,21 @@ def read_happywan(docs):
         sys.exit("The video list has no HappyWan entry; nothing changed")
     high = find(r"use an integer within \\\[2, (\d+)]", fetch(docs, "happywan-video-generation-api-reference"), "HappyWan's duration").group(1)
     return {model: (regions_of(docs, model, slug), high) for model, slug in pages}
+
+
+def read_happyhorse(docs):
+    pages = re.findall(rf"\[(happyhorse-[\d.]+-({'|'.join(HAPPYHORSE)}))\]\(/help/en/model-studio/([\w\-]+)\)",
+                       fetch(docs, "model-list-video-generation"))
+    if not pages:
+        sys.exit("The video list has no HappyHorse entry; nothing changed")
+    found = {}
+    for model, kind, slug in pages:
+        high = None
+        if kind != "video-edit":
+            ref = fetch(docs, f"happyhorse-{HAPPYHORSE[kind][0]}-api-reference")
+            high = find(r"(?:\\\[3, |`3~)(\d+)", ref, f"{model}'s duration").group(1)
+        found[model] = kind, regions_of(docs, model, slug), high
+    return found
 
 
 def read_wan27_edit(docs):
@@ -1372,6 +1393,31 @@ def render_happywan(model, regions, high, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def render_happyhorse(model, kind, regions, high, label, description):
+    _, name, what, prompt, slots = HAPPYHORSE[kind]
+    version = model.split("-")[1]
+    label = label or f"HappyHorse {version} {name}"
+    description = description or f"HappyHorse {version} {what}, through Alibaba Cloud Model Studio."
+    tiers = ["480P", "720P", "1080P"]
+    if kind == "video-edit" or model == "happyhorse-1.0-r2v":
+        tiers.remove("480P")
+    parts = [header(model, label, description)
+             .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')
+             .replace('prompt = "required"', f'prompt = "{prompt}"')
+             + (f"slots = {q(slots)}\n" if slots else "") + 'duration_param_name = "duration"\n',
+             select("resolution", "Resolution", "1080P", [(v, v) for v in tiers], "Output resolution.")]
+    if kind in ("t2v", "r2v"):
+        ratios = ["16:9", "9:16", "1:1", "4:3", "3:4", "4:5", "5:4", "9:21", "21:9"]
+        parts.append(select("ratio", "Aspect ratio", "16:9", [(v, v) for v in ratios]))
+    if high:
+        parts.append(f'[params.duration]\nlabel = "Duration"\ntype = "integer"\ndefault = 5\nmin = 3\nmax = {high}\nnote = "Seconds."\n')
+    else:
+        parts.append(select("audio_setting", "Audio", "auto", [("auto", "auto"), ("origin", "origin")],
+                            "auto lets the model decide; origin keeps the clip's own sound."))
+    parts += [boolean("watermark", "Watermark", "false", "Add a watermark."), SEED]
+    return "\n".join(parts + address_params(regions))
+
+
 def render_wan26_i2v(model, regions, res, res_default, least, high, default, most, label, description):
     label = label or "Wan 2.6 Image to Video" + (" Flash" if model.endswith("flash") else "")
     description = description or f"{label}: video from one picture, with an optional sound, through Alibaba Cloud Model Studio."
@@ -1520,6 +1566,7 @@ def main():
     vidu_startend = unsaved(read_vidu_startend, ap.parse_args().docs)
     wan27_edit = unsaved(read_wan27_edit, ap.parse_args().docs)
     happywan = unsaved(read_happywan, ap.parse_args().docs)
+    happyhorse = unsaved(read_happyhorse, ap.parse_args().docs)
     made.update(render_wan27_video(unsaved(read_wan27_video, ap.parse_args().docs)))
     painting = unsaved(read_painting, ap.parse_args().docs)
     virtualmodel = unsaved(read_virtualmodel, ap.parse_args().docs)
@@ -1762,6 +1809,15 @@ def main():
         else:
             old.unlink(missing_ok=True)
             (ENGINE / "profiles" / "standby" / "VID" / f"{model}.yaml").unlink(missing_ok=True)
+    if happyhorse is not None:
+        videos = ENGINE / "endpoints" / "VID-Models"
+        for old in videos.glob("happyhorse-*.toml"):
+            if old.stem not in happyhorse:
+                old.unlink()
+        for model, spec in happyhorse.items():
+            old = videos / f"{model}.toml"
+            kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+            made[old] = render_happyhorse(model, *spec, kept.get("label"), kept.get("description"))
     old = OUT / "wanx-x-painting.toml"
     if painting:
         kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}

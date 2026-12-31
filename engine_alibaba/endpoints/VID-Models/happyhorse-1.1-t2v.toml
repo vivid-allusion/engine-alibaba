@@ -71,7 +71,6 @@ options = [
   { value = "us-east-1", label = "US (Virginia)" },
   { value = "ap-northeast-1", label = "Japan (Tokyo)" },
   { value = "eu-central-1", label = "Germany (Frankfurt)" },
-  { value = "cn-hongkong", label = "China (Hong Kong)" },
 ]
 note = "The region your workspace and API key belong to."
 
