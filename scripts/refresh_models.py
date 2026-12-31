@@ -1,9 +1,9 @@
-"""Rewrite the Qwen-Image, Wan and Z-Image picture TOMLs from Alibaba's picture list and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image and Kling picture TOMLs from Alibaba's picture lists and model pages.
 
     refresh_models.py                 read the live pages
-    refresh_models.py --docs FOLDER   read saved copies (page name + ".md"), no network
+    refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
 
-Nothing is written unless every page was read and the list names a Qwen-Image and a Wan 2.7/2.6 model.
+Nothing is written unless every page was read and the lists name a Qwen-Image, a Wan 2.7/2.6 and a Kling model.
 """
 import argparse
 import json
@@ -14,6 +14,7 @@ import urllib.request
 from pathlib import Path
 
 BASE = "https://www.alibabacloud.com/help/en/model-studio/"
+BASE_ZH = "https://help.aliyun.com/zh/model-studio/"  # the only list with the Kling pictures
 ENGINE = Path(__file__).resolve().parent.parent / "engine_alibaba"
 OUT = ENGINE / "endpoints" / "IMG-Models"
 REGIONS = {  # code: label, in the order the settings offer them
@@ -22,7 +23,7 @@ REGIONS = {  # code: label, in the order the settings offer them
 }
 TITLES = {  # a page's Tab title: region code
     "Singapore": "ap-southeast-1", "China (Beijing)": "cn-beijing", "US (Virginia)": "us-east-1",
-    "United States (Virginia)": "us-east-1", "Japan (Tokyo)": "ap-northeast-1",
+    "华北2（北京）": "cn-beijing", "United States (Virginia)": "us-east-1", "Japan (Tokyo)": "ap-northeast-1",
     "Germany (Frankfurt)": "eu-central-1", "Hong Kong (China)": "cn-hongkong", "China (Hong Kong)": "cn-hongkong",
 }
 SIZES = [("auto", "Auto"), ("2048*2048", "2048×2048 (1:1)"), ("2688*1536", "2688×1536 (16:9)"),
@@ -51,10 +52,17 @@ I2I_SIZES = [("auto", "Auto"), ("1280*1280", "1280×1280 (1:1)"), ("1024*1024", 
              ("1344*576", "1344×576 (21:9)")]
 
 
-def fetch(docs, page):
+KLING = {  # model: label of a new file
+    "kling-v4-image-generation": "Kling v4 Image", "kling-v4-long-image-generation": "Kling v4 Long Image",
+    "kling-v3-image-generation": "Kling v3 Image", "kling-v3-omni-image-generation": "Kling v3 Omni Image",
+}
+LONG_LABELS = {"webpage": "Web page", "ecommerce": "Shop page", "short": "Short", "medium": "Medium", "long": "Long"}
+
+
+def fetch(docs, page, zh=False):
     if docs:
-        return (Path(docs) / f"{page}.md").read_text(encoding="utf-8")
-    with urllib.request.urlopen(f"{BASE}{page}.md", timeout=60) as r:
+        return (Path(docs) / ("zh" if zh else "") / f"{page}.md").read_text(encoding="utf-8")
+    with urllib.request.urlopen(f"{BASE_ZH if zh else BASE}{page}.md", timeout=60) as r:
         return r.read().decode("utf-8")
 
 
@@ -65,8 +73,8 @@ def find(pattern, text, what):
     return m
 
 
-def regions_of(docs, model, slug, every=False):
-    blocks = re.findall(r"<Tabs>(.*?)</Tabs>", fetch(docs, slug), re.S)
+def regions_of(docs, model, slug, every=False, zh=False):
+    blocks = re.findall(r"<Tabs>(.*?)</Tabs>", fetch(docs, slug, zh), re.S)
     # The older Wan pages leave a region out of one block and name it in another.
     titles = re.findall(r'<Tab title="([^"]+)">', "".join(blocks if every else blocks[:1]))
     if not titles or any(t not in TITLES for t in titles):
@@ -111,6 +119,49 @@ def read_zimage(docs, listing):
     return regions_of(docs, "z-image-turbo", page.group(1)), default, sizes, most
 
 
+def read_kling(docs):
+    listing = fetch(docs, "model-list-image-generation", zh=True)
+    models = [m for m in re.findall(r"\[kling/([\w.\-]+)\]\(", listing) if m in KLING]
+    if not models:
+        sys.exit("The China picture list has no Kling entry; nothing changed")
+    ref = fetch(docs, "kling-image-generation-api-reference", zh=True)
+    long = fetch(docs, "kling-long-image-generation-api-reference", zh=True)
+
+    def field(name):
+        return find(r"(?s)<strong>" + name.replace("_", r"\\_") + r"</strong> `.*?`[^\n]*\n(.*?)(?=<strong>[\w\\]+</strong> `|\Z)",
+                    ref, f"what {name} is").group(1)
+
+    def bullet(name, model):
+        return find(rf"(?ms)^ {{10}}- ([^\n]*kling/{model}.*?)(?=^ {{10}}- |\Z)", field(name), f"{name} of {model}").group(1)
+
+    def choice(name, model):
+        head, tail = bullet(name, model).split("默认值", 1)
+        return re.findall(r"`([^`]+)`", head), find(r"`([^`]+)`", tail, f"{name} default of {model}").group(1)
+
+    def part(name):
+        return find(rf"(?s)<code>{name}</code>(.*?)(?=rkb-api-field-head|\Z)", long, f"what {name} is").group(1)
+
+    def listed(name):
+        text = part(name)
+        return re.findall(r"- `(\w+)`", text), find(r"- `(\w+)`[^\n]*默认值", text, f"{name} default").group(1)
+
+    kling = {}
+    for model in models:
+        regions = regions_of(docs, model, model, zh=True)
+        if "long" in model:
+            skills = re.findall(r"- `(\w+)`", part("skill"))
+            kling[model] = regions, [v for v in LONG_LABELS if v in skills], listed("length"), listed("resolution")
+            continue
+        series = None
+        if model in field("result_type"):
+            text = bullet("series_amount", model)
+            series = (int(find(r"2～(\d+)", text, "series_amount").group(1)), find(r"默认值为 ?(\d+)", text, "series default").group(1),
+                      "`auto`" in text)
+        kling[model] = (regions, choice("aspect_ratio", model), choice("resolution", model),
+                        int(find(r"1～(\d+)", bullet("n", model), "n").group(1)), series)
+    return kling
+
+
 def read_all(docs):
     listing = fetch(docs, "model-list-image-generation")
     pages = re.findall(r"\[(qwen-image-[\w.\-]+)\]\(/help/en/model-studio/([\w\-]+)\)", listing)
@@ -128,7 +179,7 @@ def read_all(docs):
         "agent": find(r"Qwen-Image ([\d.]+) defaults to `agent`", ref, "who defaults to agent").group(1),
     }
     models = {model: regions_of(docs, model, slug) for model, slug in pages}
-    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing)
+    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs)
 
 
 def q(s):
@@ -139,8 +190,8 @@ def boolean(key, name, default, note):
     return f'[params.{key}]\nlabel = "{name}"\ntype = "boolean"\ndefault = {default}\nnote = {q(note)}\n'
 
 
-def header(model, label, description):
-    return (f'id = {q(model)}\nlabel = {q(label)}\ncategory = "IMG"\nplatform = "alibaba"\nendpoint = {q(model)}\n'
+def header(model, label, description, endpoint=None):
+    return (f'id = {q(model)}\nlabel = {q(label)}\ncategory = "IMG"\nplatform = "alibaba"\nendpoint = {q(endpoint or model)}\n'
             f'description = {q(description)}\n\n'
             '[pricing]\nnote = "unset — take the price from the provider\'s own pricing page before shipping"\n\n'
             '[general]\nkind = "image"\nprompt = "required"\n')
@@ -225,6 +276,47 @@ def render_zimage(regions, default, sizes, most, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def select(key, name, default, options, note=None):
+    opts = "".join(f'  {{ value = "{v}", label = "{n}" }},\n' for v, n in options)
+    return (f'[params.{key}]\nlabel = "{name}"\ntype = "select"\ndefault = "{default}"\noptions = [\n{opts}]\n'
+            + (f"note = {q(note)}\n" if note else ""))
+
+
+def render_kling(model, spec, label, description):
+    label = label or KLING[model]
+    description = description or f"{label}, through Alibaba Cloud Model Studio (Beijing only)."
+    regions = spec[0]
+    region = select("region", "Region", "cn-beijing", [(r, REGIONS[r]) for r in REGIONS if r in regions],
+                    "Kling long pictures run in Beijing only." if "long" in model else "Kling pictures run in Beijing only.")
+    workspace = address_params(regions)[1]
+    if "long" in model:
+        _, skills, (lengths, length), (res, res_default) = spec
+        parts = [header(model, label, description, "kling/" + model),
+                 select("skill", "Page", skills[0], [(v, LONG_LABELS[v]) for v in skills],
+                        "A web page takes up to two pictures: the first sets the style, the second is the subject. "
+                        "A shop page needs one to three pictures of the product."),
+                 select("length", "Length", length, [(v, LONG_LABELS[v]) for v in lengths],
+                        "Shop page only: about 2-5, 6-10 or 11-18 sections."),
+                 select("resolution", "Resolution", res_default, [(v, v.upper()) for v in res])]
+        return "\n".join(parts + [region, workspace])
+    _, (ratios, ratio), (res, res_default), most, series = spec
+    parts = [header(model, label, description, "kling/" + model),
+             f'[params.n]\nlabel = "Pictures"\ntype = "integer"\ndefault = 1\nmin = 1\nmax = {most}\n'
+             + ('note = "Single pictures only; a series takes Series amount."\n' if series else ""),
+             select("aspect_ratio", "Aspect ratio", ratio, [(v, "Auto" if v == "auto" else v) for v in ratios]),
+             select("resolution", "Resolution", res_default, [(v, v.upper()) for v in res])]
+    if series:
+        top, default, auto = series
+        parts.append(select("result_type", "Result", "single", [("single", "Single pictures"), ("series", "Series")]))
+        if auto:
+            parts.append(select("series_amount", "Series amount", default,
+                                [(str(i), str(i)) for i in range(2, top + 1)] + [("auto", "Auto (2-9)")], "Series only."))
+        else:
+            parts.append(f'[params.series_amount]\nlabel = "Series amount"\ntype = "integer"\ndefault = {default}\n'
+                         f'min = 2\nmax = {top}\nnote = "Series only."\n')
+    return "\n".join(parts + [region, workspace])
+
+
 def render(model, regions, rules, label, description):
     ver = model.removeprefix("qwen-image-").split("-")[0]
     new = ver in rules["new"]
@@ -256,7 +348,7 @@ def render(model, regions, rules, label, description):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
-    models, rules, wan, most, old_wan, old_most, zimage = read_all(ap.parse_args().docs)
+    models, rules, wan, most, old_wan, old_most, zimage, kling = read_all(ap.parse_args().docs)
     made = {}
     for model, regions in models.items():
         old = OUT / f"{model}.toml"
@@ -277,10 +369,14 @@ def main():
     else:
         old.unlink(missing_ok=True)
         (ENGINE / "profiles" / "standby" / "IMG" / "z-image-turbo.yaml").unlink(missing_ok=True)
+    for model, spec in kling.items():
+        old = OUT / f"{model}.toml"
+        kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+        made[old] = render_kling(model, spec, kept.get("label"), kept.get("description"))
     for stale in OUT.glob("qwen-image-*.toml"):
         if stale not in made:
             stale.unlink()
-    for model in (WAN.keys() - wan.keys()) | (OLD_WAN.keys() - old_wan.keys()):
+    for model in (WAN.keys() - wan.keys()) | (OLD_WAN.keys() - old_wan.keys()) | (KLING.keys() - kling.keys()):
         (OUT / f"{model}.toml").unlink(missing_ok=True)
         (ENGINE / "profiles" / "standby" / "IMG" / f"{model}.yaml").unlink(missing_ok=True)
     for path, text in made.items():
