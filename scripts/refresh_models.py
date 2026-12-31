@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video, Wan 2.6 reference-to-video, Wan 2.5 text-to-video, Wan 2.5 image-to-video, Wan 2.2 speech-to-video, Wan 2.2 Animate Move and Mix, Wan 3.0 video and CosyVoice v3.5 and v3 speech TOMLs from Alibaba's lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Vidu reference-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video, Wan 2.6 reference-to-video, Wan 2.5 text-to-video, Wan 2.5 image-to-video, Wan 2.2 speech-to-video, Wan 2.2 Animate Move and Mix, Wan 3.0 video and CosyVoice v3.5 and v3 speech TOMLs from Alibaba's lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -64,6 +64,10 @@ VIDU = {  # model: label of a new file
 VIDU_I2V = {  # model: label of a new file
     "viduq4-preview": "Vidu Q4 Preview", "viduq3-pro-fast": "Vidu Q3 Pro Fast", "viduq3-pro": "Vidu Q3 Pro",
     "viduq3-turbo": "Vidu Q3 Turbo", "viduq2-pro": "Vidu Q2 Pro", "viduq2-turbo": "Vidu Q2 Turbo",
+}
+VIDU_R2V = {  # model: label of a new file
+    "viduq4-preview": "Vidu Q4 Preview", "viduq3": "Vidu Q3", "viduq3-turbo": "Vidu Q3 Turbo",
+    "viduq2": "Vidu Q2", "viduq2-pro": "Vidu Q2 Pro",
 }
 PIXVERSE = {  # kind: reference page, extra [general] lines
     "t2v": ("pixverse-text-to-video-api-reference", ""),
@@ -240,6 +244,34 @@ def read_vidu_i2v(docs):
         duration = find(rf"- {name}：取值为\[(\d+), (\d+)]之间的整数，默认值为(\d+)", ref, f"{model}'s duration")
         vidu[model] = (regions_of(docs, model, slug, zh=True), res.group(1).split("、"), res.group(2), duration.groups(),
                        name in re.findall(r"[\w./\-]+", audio))
+    return vidu
+
+
+def read_vidu_r2v(docs):
+    listing = fetch(docs, "model-list-video-generation", zh=True)
+    pages = {m: slug for m, slug in re.findall(r"\[vidu/([\w.\-]+?)\\?_reference2video\]\(/zh/model-studio/([\w\-]+)\)", listing)
+             if m in VIDU_R2V}
+    if not pages:
+        sys.exit("The China video list has no Vidu reference-to-video entry; nothing changed")
+    ref = fetch(docs, "vidu-reference-to-video-api-reference", zh=True).replace("\\", "").replace("`", "")
+    audio = find(r"<strong>audio</strong>[^\n]*\s*<strong>支持模型</strong>：([^\n]*)", ref, "which Vidu models make sound").group(1)
+    sizes, tier = {}, None
+    for row in re.findall(r"<tr>(.*?)</tr>", find(r"(?s)<table[^\n]*?分辨率档位.*?</table>", ref, "the size table").group(0), re.S):
+        cells = re.findall(r"<p>([\w:*]+)</p>", row)
+        if len(cells) == 3:
+            tier = cells[0]
+        if len(cells) >= 2 and "*" in cells[-1]:
+            sizes.setdefault(tier, []).append((cells[-1], cells[-2]))
+    vidu = {}
+    for model, slug in pages.items():
+        name = f"vidu/{model}_reference2video"
+        res = find(rf"- {name}：可选([^。\n]+)。默认值为(\w+)。", ref, f"{model}'s resolutions")
+        duration = find(rf"- {name}：取值为\[(\d+), (\d+)]之间的整数。默认值为(\d+)", ref, f"{model}'s duration")
+        tiers = res.group(1).split("、")
+        if any(t not in sizes for t in tiers):
+            sys.exit(f"The reference no longer says {model}'s sizes")
+        vidu[model] = (regions_of(docs, model, slug, zh=True), tiers, res.group(2), [(t, *sz) for t in tiers for sz in sizes[t]],
+                       duration.groups(), name in re.findall(r"[\w./\-]+", audio))
     return vidu
 
 
@@ -535,7 +567,7 @@ def read_all(docs):
         "agent": find(r"Qwen-Image ([\d.]+) defaults to `agent`", ref, "who defaults to agent").group(1),
     }
     models = {model: regions_of(docs, model, slug) for model, slug in pages}
-    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs), unsaved(read_pixverse, docs), {m: unsaved(lambda d: read_pixverse_zh(d, m), docs) for m in PIXVERSE_ZH}, unsaved(read_vidu_i2v, docs), unsaved(read_wan3, docs), unsaved(read_lipsync, docs), unsaved(read_motioncontrol, docs), unsaved(read_upscale, docs), unsaved(read_wan21, docs), unsaved(read_wan26, docs), unsaved(lambda d: read_wan21(d, WAN22_I2V), docs), unsaved(lambda d: read_wan21(d, WAN25_T2V), docs), unsaved(read_wan25_i2v, docs), unsaved(read_wan22_s2v, docs), unsaved(read_animate, docs), unsaved(read_cosyvoice, docs)
+    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs), unsaved(read_pixverse, docs), {m: unsaved(lambda d: read_pixverse_zh(d, m), docs) for m in PIXVERSE_ZH}, unsaved(read_vidu_i2v, docs), unsaved(read_vidu_r2v, docs), unsaved(read_wan3, docs), unsaved(read_lipsync, docs), unsaved(read_motioncontrol, docs), unsaved(read_upscale, docs), unsaved(read_wan21, docs), unsaved(read_wan26, docs), unsaved(lambda d: read_wan21(d, WAN22_I2V), docs), unsaved(lambda d: read_wan21(d, WAN25_T2V), docs), unsaved(read_wan25_i2v, docs), unsaved(read_wan22_s2v, docs), unsaved(read_animate, docs), unsaved(read_cosyvoice, docs)
 
 
 def q(s):
@@ -912,6 +944,28 @@ def render_vidu_i2v(model, regions, res, res_default, duration, audio, label, de
     return "\n".join(parts + address_params(regions))
 
 
+def render_vidu_r2v(model, regions, tiers, res_default, sizes, duration, audio, label, description):
+    label = label or f"{VIDU_R2V[model]} Reference to Video"
+    description = description or f"{VIDU_R2V[model]} video from reference pictures through Alibaba Cloud Model Studio (Beijing only)."
+    low, high, default = duration
+    slots = '["reference_image", "reference_video"]' if model == "viduq2-pro" else '["reference_image"]'
+    options = {}
+    for tier, size, ratio in sizes:
+        options.setdefault(size, f"{size} ({tier}, {ratio})")  # 2K repeats two of the 1080P sizes
+    parts = [header(f"{model}-reference2video", label, description, f"vidu/{model}_reference2video")
+             .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')
+             + f'slots = {slots}\nmedia_lists = {slots}\nduration_param_name = "duration"\n',
+             select("resolution", "Resolution", res_default, [(v, v) for v in tiers], "Output resolution."),
+             '[params.size]\nlabel = "Size"\ntype = "select"\noptions = [\n'
+             + "".join(f'  {{ value = "{v}", label = "{n}" }},\n' for v, n in options.items())
+             + ']\nnote = "Output size, width*height, of the chosen resolution; Alibaba picks it from the resolution when empty."\n',
+             f'[params.duration]\nlabel = "Duration"\ntype = "integer"\ndefault = {default}\nmin = {low}\nmax = {high}\nnote = "Seconds."\n']
+    if audio:
+        parts.append(boolean("audio", "Audio", "false", "Generate sound with the video."))
+    parts += [boolean("watermark", "Watermark", "false", "Add a watermark."), SEED]
+    return "\n".join(parts + address_params(regions))
+
+
 def render_wan3(model, regions, res_default, res, ratio, ratios, default, high, most, label, description):
     label = label or WAN3[model]
     description = description or f"{label}: video from words, frames or reference pictures, videos and sounds, through Alibaba Cloud Model Studio."
@@ -1091,7 +1145,7 @@ def render(model, regions, rules, label, description):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
-    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse, pixverse_zh, vidu_i2v, wan3, lipsync, motioncontrol, upscale, wan21, wan26, wan22_i2v, wan25_t2v, wan25_i2v, wan22_s2v, animate, cosyvoice = read_all(ap.parse_args().docs)
+    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse, pixverse_zh, vidu_i2v, vidu_r2v, wan3, lipsync, motioncontrol, upscale, wan21, wan26, wan22_i2v, wan25_t2v, wan25_i2v, wan22_s2v, animate, cosyvoice = read_all(ap.parse_args().docs)
     made = {}
     for model, regions in models.items():
         old = OUT / f"{model}.toml"
@@ -1213,6 +1267,13 @@ def main():
         if model in vidu_i2v:
             kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
             made[old] = render_vidu_i2v(model, *vidu_i2v[model], kept.get("label"), kept.get("description"))
+        else:
+            old.unlink(missing_ok=True)
+    for model in VIDU_R2V if vidu_r2v else ():
+        old = ENGINE / "endpoints" / "VID-Models" / f"{model}-reference2video.toml"
+        if model in vidu_r2v:
+            kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+            made[old] = render_vidu_r2v(model, *vidu_r2v[model], kept.get("label"), kept.get("description"))
         else:
             old.unlink(missing_ok=True)
     for model in WAN3 if wan3 is not None else ():

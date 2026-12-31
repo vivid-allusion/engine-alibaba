@@ -560,14 +560,19 @@ def _wan25_i2v_body(spec: EndpointSpec, parameters: dict, prompt: str, item: Inp
 def _vidu_media(model: str, item: InputFile) -> list[dict]:
     slots = dict(item.references or {})
     pictures = [*item.reference_urls, *slots.pop("reference_image", [])]
+    videos = slots.pop("reference_video", []) if model == "vidu/viduq2-pro_reference2video" else []
     kinds = [mimetypes.guess_type(url.split("?")[0])[0] or "" for url in pictures]
     if any(slots.values()) or any(kind.startswith("video/") for kind in kinds):
         raise EngineError(f"{model} takes pictures only: remove the other media from {item.path.name}")
-    most = 1 if model.endswith("_img2video") else 7
+    most = 1 if model.endswith("_img2video") else 15 if model == "vidu/viduq4-preview_reference2video" else 7
+    if videos:
+        most = 4
+        if len(videos) > 2:
+            raise EngineError(f"{model} takes 1 or 2 videos; {item.path.name} has {len(videos)}")
     if not 1 <= len(pictures) <= most:
         wanted = "1 picture" if most == 1 else f"1 to {most} pictures"
-        raise EngineError(f"{model} takes {wanted}; {item.path.name} has {len(pictures)}")
-    return [{"type": "image", "url": url} for url in pictures]
+        raise EngineError(f"{model} takes {wanted}{' with videos' if videos else ''}; {item.path.name} has {len(pictures)}")
+    return [{"type": "image", "url": url} for url in pictures] + [{"type": "video", "url": url} for url in videos]
 
 
 def _media(model: str, item: InputFile) -> list[dict]:
