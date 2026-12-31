@@ -232,7 +232,7 @@ def _translate_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> di
     if parameters.get("domain_hint"):
         ext["domainHint"] = parameters["domain_hint"]
     ext["config"] = {"imageSegment": parameters.get("image_segment", False)}
-    return {"input": {"image_url": _inline(pictures[0]), "source_lang": source, "target_lang": target, "ext": ext}}
+    return {"input": {"image_url": pictures[0], "source_lang": source, "target_lang": target, "ext": ext}}
 
 
 def _poster_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
