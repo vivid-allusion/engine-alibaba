@@ -84,6 +84,8 @@ def await_job(
 def output_urls(record: dict) -> list[str]:
     """The pictures of a picture answer; else the video, then the last-frame picture when
     ``return_last_frame`` asked for it."""
+    if isinstance(record.get("results"), dict):  # Wan speech to video
+        record = record["results"]
     if record.get("choices"):
         # Wan 2.6 answers with one choice per picture.
         return [part["image"] for choice in record["choices"]

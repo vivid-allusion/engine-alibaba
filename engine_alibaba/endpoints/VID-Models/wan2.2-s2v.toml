@@ -1,0 +1,38 @@
+id = "wan2.2-s2v"
+label = "Wan 2.2 Speech to Video"
+category = "VID"
+platform = "alibaba"
+endpoint = "wan2.2-s2v"
+description = "Wan 2.2 Speech to Video: a talking or singing video from one picture of a person and one sound, through Alibaba Cloud Model Studio (Beijing only)."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "video"
+prompt = "none"
+slots = ["reference_image", "reference_audio"]
+
+[params.resolution]
+label = "Resolution"
+type = "select"
+default = "480P"
+options = [
+  { value = "480P", label = "480P" },
+  { value = "720P", label = "720P" },
+]
+note = "Output resolution."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "cn-beijing"
+options = [
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

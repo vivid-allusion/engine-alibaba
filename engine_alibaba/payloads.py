@@ -137,6 +137,8 @@ def build_input(
         return _motioncontrol_body(spec, parameters, item), warnings
     if spec.model == "pixverse/pixverse-upscale":
         return _upscale_body(spec, parameters, item), warnings
+    if spec.model == "wan2.2-s2v":
+        return _s2v_body(spec, parameters, item), warnings
     if re.match(r"wanx?2\.[12]-(t2v|i2v|kf2v)-", spec.model):
         return _wan21_video_body(spec, parameters, prompt, item), warnings
     if spec.model == "wan2.5-i2v-preview":
@@ -436,6 +438,15 @@ def _upscale_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> dict
     if len(clips) != 1:
         raise EngineError(f"{spec.model} takes 1 reference_video; {item.path.name} has {len(clips)}")
     return {"input": {"media": [{"type": "video_url", "url": clips[0]}]}, "parameters": parameters}
+
+
+def _s2v_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> dict:
+    references = item.references or {}
+    pictures = [*item.reference_urls, *references.get("reference_image", [])]
+    sounds = references.get("reference_audio", [])
+    if len(pictures) != 1 or len(sounds) != 1:
+        raise EngineError(f"{spec.model} takes 1 picture and 1 sound; {item.path.name} has {len(pictures)} and {len(sounds)}")
+    return {"input": {"image_url": pictures[0], "audio_url": sounds[0]}, "parameters": parameters}
 
 
 def _wan21_video_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
