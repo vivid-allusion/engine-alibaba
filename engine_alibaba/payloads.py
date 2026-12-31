@@ -131,6 +131,8 @@ def build_input(
         return _lipsync_body(spec, parameters, prompt, item), warnings
     if spec.model == "pixverse/pixverse-motioncontrol":
         return _motioncontrol_body(spec, parameters, item), warnings
+    if spec.model == "pixverse/pixverse-upscale":
+        return _upscale_body(spec, parameters, item), warnings
 
     media = _media(spec.model, item)
     task = parameters.get("reference_task_type")
@@ -406,6 +408,13 @@ def _motioncontrol_body(spec: EndpointSpec, parameters: dict, item: InputFile) -
             raise EngineError(f"{spec.model} takes 1 {slot}; {item.path.name} has {len(urls)}")
         media.append({"type": kind, "url": urls[0]})
     return {"input": {"media": media}, "parameters": parameters}
+
+
+def _upscale_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> dict:
+    clips = (item.references or {}).get("reference_video", [])
+    if len(clips) != 1:
+        raise EngineError(f"{spec.model} takes 1 reference_video; {item.path.name} has {len(clips)}")
+    return {"input": {"media": [{"type": "video_url", "url": clips[0]}]}, "parameters": parameters}
 
 
 def _vidu_media(model: str, item: InputFile) -> list[dict]:

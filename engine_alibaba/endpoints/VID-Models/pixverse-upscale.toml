@@ -1,0 +1,41 @@
+id = "pixverse-upscale"
+label = "PixVerse Video Upscale"
+category = "VID"
+platform = "alibaba"
+endpoint = "pixverse/pixverse-upscale"
+description = "PixVerse video upscale: a clip made into a 4K video, through Alibaba Cloud Model Studio (Beijing only)."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "video"
+prompt = "none"
+slots = ["reference_video"]
+
+[params.seed]
+label = "Seed"
+type = "integer"
+min = 0
+max = 2147483647
+note = "Random when empty."
+
+[params.watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Add a watermark."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "cn-beijing"
+options = [
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."
