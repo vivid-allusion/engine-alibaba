@@ -90,7 +90,7 @@ WAN21 = {  # model: label of a new file
     for family in ("wan2.1", "wanx2.1")
     for kind, label in (("t2v-plus", "Text to Video Plus"), ("t2v-turbo", "Text to Video Turbo"), ("i2v-plus", "Image to Video Plus"),
                         ("i2v-turbo", "Image to Video Turbo"), ("kf2v-plus", "Keyframe to Video Plus"))
-} | {"wan2.2-t2v-plus": "Wan 2.2 Text to Video Plus"}
+} | {"wan2.2-t2v-plus": "Wan 2.2 Text to Video Plus", "wan2.2-kf2v-flash": "Wan 2.2 Keyframe to Video Flash"}
 WAN22_I2V = {"wan2.2-i2v-flash": "Wan 2.2 Image to Video Flash", "wan2.2-i2v-plus": "Wan 2.2 Image to Video Plus"}
 WAN26_RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4"]
 LONG_LABELS = {"webpage": "Web page", "ecommerce": "Shop page", "short": "Short", "medium": "Medium", "long": "Long"}
