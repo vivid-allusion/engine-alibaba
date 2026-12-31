@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Wan 2.1 video, Wan 2.6 text-to-video and Wan 3.0 video TOMLs from Alibaba's lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video and Wan 3.0 video TOMLs from Alibaba's lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -89,7 +89,7 @@ WAN21 = {  # model: label of a new file
     for family in ("wan2.1", "wanx2.1")
     for kind, label in (("t2v-plus", "Text to Video Plus"), ("t2v-turbo", "Text to Video Turbo"), ("i2v-plus", "Image to Video Plus"),
                         ("i2v-turbo", "Image to Video Turbo"), ("kf2v-plus", "Keyframe to Video Plus"))
-}
+} | {"wan2.2-t2v-plus": "Wan 2.2 Text to Video Plus"}
 WAN26_RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4"]
 LONG_LABELS = {"webpage": "Web page", "ecommerce": "Shop page", "short": "Short", "medium": "Medium", "long": "Long"}
 
@@ -374,7 +374,7 @@ def read_wan3(docs):
 
 
 def read_wan21(docs):
-    pages = {m: slug for m, slug in re.findall(r"\[(wanx?2\.1-[\w\-]+)\]\(/help/en/model-studio/([\w\-]+)\)",
+    pages = {m: slug for m, slug in re.findall(r"\[(wanx?2\.[12]-[\w\-]+)\]\(/help/en/model-studio/([\w\-]+)\)",
                                                 fetch(docs, "model-list-video-generation")) if m in WAN21}
     wan21 = {}
     for model, slug in pages.items():
@@ -382,10 +382,10 @@ def read_wan21(docs):
         page = {"t2v": "legacy-wan-text-to-video", "i2v": "legacy-image-to-video",
                 "kf2v": "legacy-image-to-video-by-first-and-last-frame"}[kind]
         ref = fetch(docs, f"{page}-api-reference", zh=model.startswith("wanx"))
-        sizes, res, durations = [], [], None
+        sizes, res, durations, default = [], [], None, None
         if kind == "t2v":
-            tiers = find(rf"<strong>{model}</strong> ?[:：][^\n]*?(?:all resolutions corresponding to|可选分辨率：)([^\n]*)",
-                         ref, f"{model}'s resolutions").group(1)
+            default, tiers = find(rf"<strong>{model}</strong> ?[:：][^\n]*?`(\d+\*\d+)`[^\n]*?(?:all resolutions corresponding to|可选分辨率：)([^\n]*)",
+                                  ref, f"{model}'s resolutions").groups()
             lists = dict(re.findall(r"(?m)^\s*(\d+P)(?: tier:|档位：)[^\n]*\n((?:\s*- `\d+\*\d+`[^\n]*\n)+)", ref))
             found = [re.findall(r"`(\d+)\*(\d+)`\s*[:：]\s*(\d+:\d+)", lists.get(tier, "")) for tier in re.findall(r"\d+P", tiers)]
             if not found or not all(found):
@@ -398,7 +398,7 @@ def read_wan21(docs):
                 offered, default = find(rf"- {model}[:：] ?(?:Valid values: |可选值为)(\d,?[^.。\n]*)[.。] ?(?:Default value: |默认值为)(\d+)",
                                         ref, f"{model}'s duration").groups()
                 durations = re.findall(r"\d+", offered), default
-        wan21[model] = regions_of(docs, model, slug), sizes, res, durations
+        wan21[model] = regions_of(docs, model, slug), sizes, res, durations, default
     return wan21
 
 
@@ -784,7 +784,7 @@ def render_wan3(model, regions, res_default, res, ratio, ratios, default, high, 
     return "\n".join(parts + address_params(regions))
 
 
-def render_wan21(model, regions, sizes, res, durations, label, description):
+def render_wan21(model, regions, sizes, res, durations, default, label, description):
     label = label or WAN21[model]
     kind = model.split("-")[1]
     source = {"t2v": "words", "i2v": "one picture", "kf2v": "a first and a last frame"}[kind]
@@ -796,7 +796,7 @@ def render_wan21(model, regions, sizes, res, durations, label, description):
         head = head.replace('prompt = "required"', 'prompt = "optional"')
     parts = [head + lines + 'duration_param_name = "duration"\nmax_prompt = 800\n']
     if kind == "t2v":
-        parts.append(size_param("1280*720", [(f"{w}*{h}", f"{w}×{h} ({ratio})") for w, h, ratio in sizes], "Output size."))
+        parts.append(size_param(default, [(f"{w}*{h}", f"{w}×{h} ({ratio})") for w, h, ratio in sizes], "Output size."))
     else:
         parts.append(select("resolution", "Resolution", "720P", [(v, v) for v in res], "Output resolution."))
     if durations:

@@ -137,7 +137,7 @@ def build_input(
         return _motioncontrol_body(spec, parameters, item), warnings
     if spec.model == "pixverse/pixverse-upscale":
         return _upscale_body(spec, parameters, item), warnings
-    if re.match(r"wanx?2\.1-(t2v|i2v|kf2v)-", spec.model):
+    if re.match(r"wanx?2\.[12]-(t2v|i2v|kf2v)-", spec.model):
         return _wan21_video_body(spec, parameters, prompt, item), warnings
 
     media = _media(spec.model, item)
