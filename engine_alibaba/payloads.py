@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import base64
 import mimetypes
+import re
 from pathlib import Path
 from typing import Any
 
@@ -133,6 +134,8 @@ def build_input(
         return _motioncontrol_body(spec, parameters, item), warnings
     if spec.model == "pixverse/pixverse-upscale":
         return _upscale_body(spec, parameters, item), warnings
+    if re.match(r"wanx?2\.1-(t2v|i2v|kf2v)-", spec.model):
+        return _wan21_video_body(spec, parameters, prompt, item), warnings
 
     media = _media(spec.model, item)
     task = parameters.get("reference_task_type")
@@ -415,6 +418,21 @@ def _upscale_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> dict
     if len(clips) != 1:
         raise EngineError(f"{spec.model} takes 1 reference_video; {item.path.name} has {len(clips)}")
     return {"input": {"media": [{"type": "video_url", "url": clips[0]}]}, "parameters": parameters}
+
+
+def _wan21_video_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
+    fields = {"t2v": (), "i2v": ("img_url",), "kf2v": ("first_frame_url", "last_frame_url")}[spec.model.split("-")[1]]
+    pictures = item.reference_urls
+    if len(pictures) != len(fields):
+        raise EngineError(f"{spec.model} takes {len(fields)} pictures; {item.path.name} has {len(pictures)}")
+    inputs: dict[str, Any] = dict(zip(fields, pictures))
+    if prompt:
+        inputs[PROMPT_KEY] = prompt
+    if "negative_prompt" in parameters:
+        inputs["negative_prompt"] = parameters.pop("negative_prompt")
+    if "duration" in parameters:
+        parameters["duration"] = _to_int(parameters["duration"])
+    return {"input": inputs, "parameters": parameters}
 
 
 def _vidu_media(model: str, item: InputFile) -> list[dict]:
