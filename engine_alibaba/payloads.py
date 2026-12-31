@@ -72,6 +72,10 @@ def build_input(
         tier = parameters.pop("resolution", "720P")
         parameters["size"] = _PIXVERSE_SIZES[tier][_PIXVERSE_RATIOS.index(ratio)]
 
+    # Alibaba cuts a longer prompt without saying so.
+    if spec.max_prompt and len(prompt) > spec.max_prompt:
+        raise EngineError(f"{spec.model} takes at most {spec.max_prompt} characters; {item.path.name} has {len(prompt)}")
+
     if spec.category == "AUD":
         if not parameters.get("voice"):
             raise EngineError(f"{spec.model} needs a voice: set the voice setting to a voice ID")

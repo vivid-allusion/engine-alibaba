@@ -95,6 +95,7 @@ class EndpointSpec:
     duration_param_name: str = "duration_seconds"
     prompt_mode: str = "required"
     max_images: int = 9
+    max_prompt: int = 0
     known: bool = True
     params: dict = field(default_factory=dict)
     status: str = "experimental"
@@ -252,5 +253,6 @@ def _read_spec(path: Path, category: str) -> EndpointSpec | None:
         duration_param_name=str(general.get("duration_param_name") or "duration_seconds"),
         prompt_mode=str(general.get("prompt") or "required"),
         max_images=int(general.get("max_images") or 9),
+        max_prompt=int(general.get("max_prompt") or 0),
         params=params,
     )

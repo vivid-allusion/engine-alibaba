@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image and Wan picture TOMLs from Alibaba's picture list and model pages.
+"""Rewrite the Qwen-Image, Wan and Z-Image picture TOMLs from Alibaba's picture list and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"), no network
@@ -97,6 +97,20 @@ def read_old(docs, listing):
     return {model: regions_of(docs, model, slug, every=True) for model, slug in pages}, most
 
 
+def read_zimage(docs, listing):
+    page = re.search(r"\[z-image-turbo\]\(/help/en/model-studio/([\w\-]+)\)", listing)
+    if not page:
+        return None
+    ref = fetch(docs, "z-image-api-reference")
+    default = find(r"Default: `(\d+\*\d+)`", ref, "Z-Image's default size").group(1)
+    lists = "".join(re.findall(r'<Accordion title="Recommended resolutions[^>]*>(.*?)</Accordion>', ref, re.S))
+    sizes = [(f"{w}*{h}", f"{w}×{h} ({ratio})") for ratio, w, h in re.findall(r"- (\d+:\d+): (\d+)\\?\*(\d+)", lists)]
+    if not sizes:
+        sys.exit("The reference no longer says Z-Image's sizes")
+    most = find(r"Max (\d+) characters", ref, "how long a Z-Image prompt may be").group(1)
+    return regions_of(docs, "z-image-turbo", page.group(1)), default, sizes, most
+
+
 def read_all(docs):
     listing = fetch(docs, "model-list-image-generation")
     pages = re.findall(r"\[(qwen-image-[\w.\-]+)\]\(/help/en/model-studio/([\w\-]+)\)", listing)
@@ -114,7 +128,7 @@ def read_all(docs):
         "agent": find(r"Qwen-Image ([\d.]+) defaults to `agent`", ref, "who defaults to agent").group(1),
     }
     models = {model: regions_of(docs, model, slug) for model, slug in pages}
-    return models, rules, *read_wan(docs, listing), *read_old(docs, listing)
+    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing)
 
 
 def q(s):
@@ -200,6 +214,17 @@ def render_old(model, regions, most, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def render_zimage(regions, default, sizes, most, label, description):
+    label = label or "Z-Image Turbo"
+    description = description or f"{label}: pictures from words, through Alibaba Cloud Model Studio."
+    parts = [header("z-image-turbo", label, description) + f"max_prompt = {most}\n"]
+    parts.append(size_param(default, sizes, "Output size."))
+    parts.append(boolean("prompt_extend", "Prompt extend", "false",
+                         "Let Alibaba rewrite the words before drawing. A picture then costs twice as much."))
+    parts.append(SEED)
+    return "\n".join(parts + address_params(regions))
+
+
 def render(model, regions, rules, label, description):
     ver = model.removeprefix("qwen-image-").split("-")[0]
     new = ver in rules["new"]
@@ -231,7 +256,7 @@ def render(model, regions, rules, label, description):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
-    models, rules, wan, most, old_wan, old_most = read_all(ap.parse_args().docs)
+    models, rules, wan, most, old_wan, old_most, zimage = read_all(ap.parse_args().docs)
     made = {}
     for model, regions in models.items():
         old = OUT / f"{model}.toml"
@@ -245,6 +270,13 @@ def main():
         old = OUT / f"{model}.toml"
         kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
         made[old] = render_old(model, regions, old_most, kept.get("label"), kept.get("description"))
+    old = OUT / "z-image-turbo.toml"
+    if zimage:
+        kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+        made[old] = render_zimage(*zimage, kept.get("label"), kept.get("description"))
+    else:
+        old.unlink(missing_ok=True)
+        (ENGINE / "profiles" / "standby" / "IMG" / "z-image-turbo.yaml").unlink(missing_ok=True)
     for stale in OUT.glob("qwen-image-*.toml"):
         if stale not in made:
             stale.unlink()
