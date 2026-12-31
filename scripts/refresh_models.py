@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7 and v6 Max text-to-video, Vidu image-to-video and Wan 3.0 video TOMLs from Alibaba's lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, Vidu image-to-video and Wan 3.0 video TOMLs from Alibaba's lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -70,9 +70,10 @@ PIXVERSE = {  # kind: reference page, extra [general] lines
     "kf2v": ("pixverse-keyframe-to-video-api-reference", 'image_url_param = "image_urls"\nmedia_lists = ["image_urls"]\n'),
     "r2v": ("pixverse-reference-to-video-api-reference", 'slots = ["reference_image"]\nmedia_lists = ["reference_image"]\n'),
 }
-PIXVERSE_ZH = {  # text-to-video model on the China list only: label of a new file, shortest duration, longest prompt, resolutions
+PIXVERSE_ZH = {  # text-to-video model on the China list only: label of a new file, shortest duration (None: the page lists the durations), longest prompt, resolutions
     "pixverse-v7-t2v": ("PixVerse v7", 3, 20000, ("480P", "720P", "1080P", "2K")),
     "pixverse-v6-max-t2v": ("PixVerse v6 Max", 1, 5000, ("360P", "540P", "720P", "1080P")),
+    "pixverse-v5.6-t2v": ("PixVerse v5.6", None, 2048, ("360P", "540P", "720P", "1080P")),
 }
 WAN3 = {"wan3.0-video": "Wan 3.0 Video", "wan3.0-video-prime": "Wan 3.0 Video Prime"}  # model: label of a new file
 LONG_LABELS = {"webpage": "Web page", "ecommerce": "Shop page", "short": "Short", "medium": "Medium", "long": "Long"}
@@ -305,8 +306,13 @@ def read_pixverse_zh(docs, model):
     if not re.search(rf"\[pixverse/{model}\]\(", fetch(docs, "model-list-video-generation", zh=True)):
         return ()
     ref = fetch(docs, "pixverse-text-to-video-api-reference", zh=True)
-    top = int(find(rf"pixverse/{model}：取值范围为\\\[{PIXVERSE_ZH[model][1]}, (\d+)]", ref, f"{model}'s duration").group(1))
-    return regions_of(docs, model, model, zh=True), top
+    low = PIXVERSE_ZH[model][1]
+    if low is None:  # 1080P takes fewer, which payloads.py refuses
+        top = find(rf"pixverse/{model}：\s*- 当 size 为 360P / 540P / 720P 对应的所有分辨率时：取值为([\d、]+)。",
+                   ref, f"{model}'s durations").group(1).split("、")
+    else:
+        top = int(find(rf"pixverse/{model}：取值范围为\\\[{low}, (\d+)]", ref, f"{model}'s duration").group(1))
+    return regions_of(docs, model, model.replace(".", "-"), zh=True), top
 
 
 def read_wan3(docs):
@@ -589,13 +595,18 @@ def render_pixverse(kind, regions, top, label, description):
 def render_pixverse_zh(model, regions, top, label, description):
     name, low, longest, tiers = PIXVERSE_ZH[model]
     ratios = ["16:9", "4:3", "1:1", "3:4", "9:16", "3:2", "2:3", "21:9"]
+    if low is None:
+        ratios = ratios[:5]
+        duration = select("duration", "Duration", "5", [(v, v) for v in top], "Seconds.")
+    else:
+        duration = f'[params.duration]\nlabel = "Duration"\ntype = "integer"\ndefault = 5\nmin = {low}\nmax = {top}\nnote = "Seconds."\n'
     parts = [header(model, label or f"{name} Text to Video",
                     description or f"{name} video from words through Alibaba Cloud Model Studio (Beijing only).", f"pixverse/{model}")
              .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')
              + f'duration_param_name = "duration"\nmax_prompt = {longest}\n',
              select("resolution", "Resolution", "720P", [(v, v) for v in tiers], "Output resolution."),
              select("ratio", "Aspect ratio", "16:9", [(v, v) for v in ratios]),
-             f'[params.duration]\nlabel = "Duration"\ntype = "integer"\ndefault = 5\nmin = {low}\nmax = {top}\nnote = "Seconds."\n',
+             duration,
              boolean("audio", "Audio", "false", "Generate sound with the video."),
              boolean("watermark", "Watermark", "false", "Add a watermark."), SEED]
     return "\n".join(parts + address_params(regions))

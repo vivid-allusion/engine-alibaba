@@ -73,6 +73,13 @@ def build_input(
         parameters["size"] = _PIXVERSE_SIZES[tier][_PIXVERSE_RATIOS.index(ratio)]
     elif spec.model in ("pixverse/pixverse-v7-t2v", "pixverse/pixverse-v6-max-t2v"):
         parameters["aspect_ratio"] = parameters.pop("ratio", "16:9")
+    elif spec.model == "pixverse/pixverse-v5.6-t2v":
+        ratio = parameters.pop("ratio", "16:9")
+        tier = parameters.pop("resolution", "720P")
+        parameters["size"] = _PIXVERSE_V56_SIZES[tier][_PIXVERSE_RATIOS.index(ratio)]
+        parameters["duration"] = _to_int(parameters.get("duration", 5))
+        if tier == "1080P" and parameters["duration"] == 10:
+            raise EngineError(f"{spec.model} makes 1080P videos of 5 or 8 seconds, not 10: {item.path.name}")
 
     # Alibaba cuts a longer prompt without saying so.
     if spec.max_prompt and len(prompt) > spec.max_prompt:
@@ -324,6 +331,11 @@ _PIXVERSE_SIZES = {
     "540P": ["1024*576", "1024*768", "1024*1024", "768*1024", "576*1024", "1024*688", "688*1024", "1024*448"],
     "720P": ["1280*720", "1108*832", "960*960", "832*1108", "720*1280", "1200*800", "800*1200", "1280*560"],
     "1080P": ["1920*1080", "1664*1248", "1440*1440", "1248*1664", "1080*1920", "1776*1184", "1184*1776", "1920*832"],
+}
+_PIXVERSE_V56_SIZES = {
+    **_PIXVERSE_SIZES,
+    "720P": ["1280*720", "1280*960", "1280*1280", "960*1280", "720*1280"],
+    "1080P": ["1920*1080", "1920*1440", "1808*1808", "1440*1920", "1080*1920"],
 }
 
 
