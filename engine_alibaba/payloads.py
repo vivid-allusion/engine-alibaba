@@ -606,6 +606,10 @@ def _vidu_media(model: str, item: InputFile) -> list[dict]:
     kinds = [mimetypes.guess_type(url.split("?")[0])[0] or "" for url in pictures]
     if any(slots.values()) or any(kind.startswith("video/") for kind in kinds):
         raise EngineError(f"{model} takes pictures only: remove the other media from {item.path.name}")
+    if model.endswith("_start-end2video"):
+        if len(pictures) != 2:
+            raise EngineError(f"{model} takes 2 pictures, the first and last frame; {item.path.name} has {len(pictures)}")
+        return [{"type": "image", "url": url} for url in pictures]
     most = 1 if model.endswith("_img2video") else 15 if model == "vidu/viduq4-preview_reference2video" else 7
     if videos:
         most = 4

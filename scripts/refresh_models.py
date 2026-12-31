@@ -571,6 +571,27 @@ def read_style(docs):
     return regions_of(docs, "video-style-transform", page.group(1)), styles
 
 
+def read_vidu_startend(docs):
+    listing = fetch(docs, "model-list-video-generation", zh=True)
+    pages = dict(re.findall(r"\[vidu/([\w.\-]+?)\\?_start-end2video\]\(/zh/model-studio/([\w\-]+)\)", listing))
+    if not pages:
+        sys.exit("The China video list has no Vidu start-end entry; nothing changed")
+    ref = fetch(docs, "vidu-keyframe-to-video-api-reference", zh=True).replace("\\", "").replace("`", "")
+    res = find(r"生成视频的分辨率。可选值：\s*((?:- \w+[^\n]*\s*)+)", ref, "the start-end resolutions").group(1)
+    res_default = find(r"(\w+)：默认值", res, "the default start-end resolution").group(1)
+    audio = find(r"<strong>audio</strong>[^\n]*\s*<strong>支持模型</strong>：([^\n]*)", ref, "which Vidu models make sound").group(1)
+    durations = re.findall(r"- (vidu/[^\n：]+)：取值为\[(\d+), (\d+)]之间的整数。默认值为(\d+)", ref)
+    vidu = {}
+    for model, slug in pages.items():
+        name = f"vidu/{model}_start-end2video"
+        duration = next((found for names, *found in durations if name in names.split("、")), None)
+        if not duration:
+            sys.exit(f"The reference no longer says {model}'s duration")
+        vidu[model] = (regions_of(docs, model, slug, zh=True), re.findall(r"- (\w+)", res), res_default, duration,
+                       name in re.findall(r"[\w./\-]+", audio))
+    return vidu
+
+
 def unsaved(read, docs):
     try:
         return read(docs)
@@ -1000,6 +1021,22 @@ def render_vidu_r2v(model, regions, tiers, res_default, sizes, duration, audio, 
     return "\n".join(parts + address_params(regions))
 
 
+def render_vidu_startend(model, regions, res, res_default, duration, audio, label, description):
+    label = label or f"{VIDU_I2V[model]} Start and End Frame to Video"
+    description = description or (f"{VIDU_I2V[model]} video between a first and a last frame through Alibaba Cloud Model Studio "
+                                  "(Beijing only).")
+    low, high, default = duration
+    parts = [header(f"{model}-start-end2video", label, description, f"vidu/{model}_start-end2video")
+             .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')
+             + 'image_url_param = "image_urls"\nmedia_lists = ["image_urls"]\nduration_param_name = "duration"\n',
+             select("resolution", "Resolution", res_default, [(v, v) for v in res], "Output resolution."),
+             f'[params.duration]\nlabel = "Duration"\ntype = "integer"\ndefault = {default}\nmin = {low}\nmax = {high}\nnote = "Seconds."\n']
+    if audio:
+        parts.append(boolean("audio", "Audio", "false", "Generate sound with the video."))
+    parts += [boolean("watermark", "Watermark", "false", "Add a watermark."), SEED]
+    return "\n".join(parts + address_params(regions))
+
+
 def render_wan3(model, regions, res_default, res, ratio, ratios, default, high, most, label, description):
     label = label or WAN3[model]
     description = description or f"{label}: video from words, frames or reference pictures, videos and sounds, through Alibaba Cloud Model Studio."
@@ -1210,6 +1247,7 @@ def main():
     models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse, pixverse_zh, vidu_i2v, vidu_r2v, wan3, lipsync, motioncontrol, upscale, wan21, wan26, wan22_i2v, wan25_t2v, wan25_i2v, wan22_s2v, animate, videoretalk, cosyvoice = read_all(ap.parse_args().docs)
     made = {}
     style = unsaved(read_style, ap.parse_args().docs)
+    vidu_startend = unsaved(read_vidu_startend, ap.parse_args().docs)
     old = ENGINE / "endpoints" / "VID-Models" / "video-style-transform.toml"
     if style:
         kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
@@ -1343,6 +1381,13 @@ def main():
         if model in vidu_r2v:
             kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
             made[old] = render_vidu_r2v(model, *vidu_r2v[model], kept.get("label"), kept.get("description"))
+        else:
+            old.unlink(missing_ok=True)
+    for model in ("viduq3-pro", "viduq3-turbo", "viduq2-pro", "viduq2-turbo") if vidu_startend else ():
+        old = ENGINE / "endpoints" / "VID-Models" / f"{model}-start-end2video.toml"
+        if model in vidu_startend:
+            kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+            made[old] = render_vidu_startend(model, *vidu_startend[model], kept.get("label"), kept.get("description"))
         else:
             old.unlink(missing_ok=True)
     for model in WAN3 if wan3 is not None else ():
