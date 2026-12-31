@@ -716,6 +716,10 @@ def _wan25_i2v_body(spec: EndpointSpec, parameters: dict, prompt: str, item: Inp
 def _vidu_media(model: str, item: InputFile) -> list[dict]:
     slots = dict(item.references or {})
     pictures = [*item.reference_urls, *slots.pop("reference_image", [])]
+    if model.endswith("_text2video"):
+        if pictures or any(slots.values()):
+            raise EngineError(f"{model} takes words only, no pictures; remove the media from {item.path.name}")
+        return []
     videos = slots.pop("reference_video", []) if model == "vidu/viduq2-pro_reference2video" else []
     kinds = [mimetypes.guess_type(url.split("?")[0])[0] or "" for url in pictures]
     if any(slots.values()) or any(kind.startswith("video/") for kind in kinds):

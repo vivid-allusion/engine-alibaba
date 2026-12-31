@@ -79,6 +79,7 @@ VIDU_I2V = {  # model: label of a new file
     "viduq4-preview": "Vidu Q4 Preview", "viduq3-pro-fast": "Vidu Q3 Pro Fast", "viduq3-pro": "Vidu Q3 Pro",
     "viduq3-turbo": "Vidu Q3 Turbo", "viduq2-pro": "Vidu Q2 Pro", "viduq2-turbo": "Vidu Q2 Turbo",
 }
+VIDU_T2V = {"viduq3-pro": "Vidu Q3 Pro", "viduq3-turbo": "Vidu Q3 Turbo", "viduq2": "Vidu Q2"}  # model: label of a new file
 VIDU_R2V = {  # model: label of a new file
     "viduq4-preview": "Vidu Q4 Preview", "viduq3": "Vidu Q3", "viduq3-turbo": "Vidu Q3 Turbo",
     "viduq2": "Vidu Q2", "viduq2-pro": "Vidu Q2 Pro",
@@ -734,6 +735,35 @@ def read_virtualmodel(docs):
     return found
 
 
+def read_vidu_t2v(docs):
+    listing = fetch(docs, "model-list-video-generation", zh=True)
+    pages = {m: slug for m, slug in re.findall(r"\[vidu/([\w.\-]+?)\\?_text2video\]\(/zh/model-studio/([\w\-]+)\)", listing)
+             if m in VIDU_T2V}
+    if not pages:
+        sys.exit("The China video list has no Vidu text-to-video entry; nothing changed")
+    ref = fetch(docs, "vidu-text-to-video-api-reference", zh=True).replace("\\", "").replace("`", "")
+    res = find(r"分辨率档位。可选值：\s*((?:- \w+[^\n]*\s*)+)", ref, "the text-to-video resolutions").group(1)
+    res_default = find(r"(\w+)：默认值", res, "the default text-to-video resolution").group(1)
+    audio = find(r"<strong>audio</strong>[^\n]*\s*<strong>支持模型</strong>：([^\n]*)", ref, "which Vidu models make sound").group(1)
+    durations = re.findall(r"- (vidu/[^\n：]+)：取值为\[(\d+), (\d+)]之间的整数，默认值为(\d+)", ref)
+    sizes, tier = [], None
+    for row in re.findall(r"<tr>(.*?)</tr>", find(r"(?s)<table[^\n]*?分辨率档位.*?</table>", ref, "the size table").group(0), re.S):
+        cells = re.findall(r"<p>([\w:*]+)</p>", row)
+        if len(cells) == 3:
+            tier = cells[0]
+        if len(cells) >= 2 and "*" in cells[-1]:
+            sizes.append((cells[-1], f"{cells[-1]} ({tier}, {cells[-2]})"))
+    vidu = {}
+    for model, slug in pages.items():
+        name = f"vidu/{model}_text2video"
+        duration = next((found for names, *found in durations if name in names.split("、")), None)
+        if not duration:
+            sys.exit(f"The reference no longer says {model}'s duration")
+        vidu[model] = (regions_of(docs, model, slug, zh=True), re.findall(r"- (\w+)", res), res_default, sizes, duration,
+                       name in re.findall(r"[\w./\-]+", audio))
+    return vidu
+
+
 def unsaved(read, docs):
     try:
         return read(docs)
@@ -1231,6 +1261,24 @@ def render_vidu_startend(model, regions, res, res_default, duration, audio, labe
     return "\n".join(parts + address_params(regions))
 
 
+def render_vidu_t2v(model, regions, res, res_default, sizes, duration, audio, label, description):
+    label = label or f"{VIDU_T2V[model]} Text to Video"
+    description = description or f"{VIDU_T2V[model]} video from words through Alibaba Cloud Model Studio (Beijing only)."
+    low, high, default = duration
+    parts = [header(f"{model}-text2video", label, description, f"vidu/{model}_text2video")
+             .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')
+             + 'duration_param_name = "duration"\n',
+             select("resolution", "Resolution", res_default, [(v, v) for v in res], "Output resolution."),
+             '[params.size]\nlabel = "Size"\ntype = "select"\noptions = [\n'
+             + "".join(f'  {{ value = "{v}", label = "{n}" }},\n' for v, n in sizes)
+             + ']\nnote = "Output size, width*height, of the chosen resolution; Alibaba picks it from the resolution when empty."\n',
+             f'[params.duration]\nlabel = "Duration"\ntype = "integer"\ndefault = {default}\nmin = {low}\nmax = {high}\nnote = "Seconds."\n']
+    if audio:
+        parts.append(boolean("audio", "Audio", "false", "Generate sound with the video."))
+    parts += [boolean("watermark", "Watermark", "false", "Add a watermark."), SEED]
+    return "\n".join(parts + address_params(regions))
+
+
 def render_wan3(model, regions, res_default, res, ratio, ratios, default, high, most, label, description):
     label = label or WAN3[model]
     description = description or f"{label}: video from words, frames or reference pictures, videos and sounds, through Alibaba Cloud Model Studio."
@@ -1577,6 +1625,7 @@ def main():
     kling_video = unsaved(read_kling_video, ap.parse_args().docs)
     style = unsaved(read_style, ap.parse_args().docs)
     vidu_startend = unsaved(read_vidu_startend, ap.parse_args().docs)
+    vidu_t2v = unsaved(read_vidu_t2v, ap.parse_args().docs)
     wan27_edit = unsaved(read_wan27_edit, ap.parse_args().docs)
     happywan = unsaved(read_happywan, ap.parse_args().docs)
     happyhorse = unsaved(read_happyhorse, ap.parse_args().docs)
@@ -1744,6 +1793,13 @@ def main():
         if model in vidu_startend:
             kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
             made[old] = render_vidu_startend(model, *vidu_startend[model], kept.get("label"), kept.get("description"))
+        else:
+            old.unlink(missing_ok=True)
+    for model in VIDU_T2V if vidu_t2v else ():
+        old = ENGINE / "endpoints" / "VID-Models" / f"{model}-text2video.toml"
+        if model in vidu_t2v:
+            kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+            made[old] = render_vidu_t2v(model, *vidu_t2v[model], kept.get("label"), kept.get("description"))
         else:
             old.unlink(missing_ok=True)
     for model in WAN3 if wan3 is not None else ():
