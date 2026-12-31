@@ -310,7 +310,7 @@ def _vace_outpaint_body(spec: EndpointSpec, parameters: dict, prompt: str, item:
         low, high = spec.params[key]["min"], spec.params[key]["max"]
         if not low <= value <= high:
             raise EngineError(f"{spec.model} takes {key} from {low} to {high}; {item.path.name} has {value}")
-    if all(v == 1.0 for v in scales.values()) and len(scales) == 4:
+    if all(scales.get(k, 1.0) == 1.0 for k in ("top_scale", "bottom_scale", "left_scale", "right_scale")):
         raise EngineError(f"{spec.model} would widen nothing: all four scales are 1.0 in {item.path.name}")
     parameters.update(scales)
     return {"input": {"prompt": prompt, "function": "video_outpainting", "video_url": clips[0]}, "parameters": parameters}
