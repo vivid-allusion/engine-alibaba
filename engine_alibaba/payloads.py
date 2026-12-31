@@ -758,6 +758,10 @@ def _media(model: str, item: InputFile) -> list[dict]:
         for kind, most in (("reference_image", 10), ("reference_video", 5), ("reference_audio", 5)):
             if kinds.count(kind) > most:
                 raise EngineError(f"{model} takes at most {most} {kind}; {item.path.name} has {kinds.count(kind)}")
+    if model.startswith("happywan"):
+        count = sum(entry["type"] == "reference_image" for entry in media)
+        if count > 50:
+            raise EngineError(f"{model} takes at most 50 reference_image; {item.path.name} has {count}")
     if model in ("wan2.5-t2v-preview", "wan2.6-t2v", "wan2.7-t2v") and [entry["type"] for entry in media] not in ([], ["reference_audio"]):
         raise EngineError(f"{model} takes at most one reference_audio and no other media: {item.path.name}")
     if model == "wan2.7-i2v-2026-04-25":

@@ -1,9 +1,9 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, portrait-style-repaint, inpainting, virtual-model, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Vidu reference-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video, Wan 2.6 reference-to-video, Wan 2.5 text-to-video, Wan 2.5 image-to-video, Wan 2.2 speech-to-video, Wan 2.2 Animate Move and Mix, VideoRetalk, Wan 3.0 video and CosyVoice v3.5 and v3 speech TOMLs from Alibaba's lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, portrait-style-repaint, inpainting, virtual-model, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Vidu reference-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video, Wan 2.6 reference-to-video, Wan 2.5 text-to-video, Wan 2.5 image-to-video, Wan 2.2 speech-to-video, Wan 2.2 Animate Move and Mix, VideoRetalk, Wan 3.0 video, HappyWan video and CosyVoice v3.5 and v3 speech TOMLs from Alibaba's lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
 
-Nothing is written unless every page was read and the lists name a Qwen-Image, a Wan 2.7/2.6, a Kling and a Vidu model, and the video lists a PixVerse v6 and a Vidu image-to-video model.
+Nothing is written unless every page was read and the lists name a Qwen-Image, a Wan 2.7/2.6, a Kling and a Vidu model, and the video lists a HappyWan, a PixVerse v6 and a Vidu image-to-video model.
 """
 import argparse
 import json
@@ -56,6 +56,7 @@ I2I_SIZES = [("auto", "Auto"), ("1280*1280", "1280×1280 (1:1)"), ("1024*1024", 
              ("1344*576", "1344×576 (21:9)")]
 
 
+HAPPYWAN = {"happywan": "HappyWan", "happywan-prime": "HappyWan Prime", "happywan-prime-us": "HappyWan Prime US"}  # model: label of a new file
 KLING = {  # model: label of a new file
     "kling-v4-image-generation": "Kling v4 Image", "kling-v4-long-image-generation": "Kling v4 Long Image",
     "kling-v3-image-generation": "Kling v3 Image", "kling-v3-omni-image-generation": "Kling v3 Omni Image",
@@ -577,6 +578,14 @@ def read_wan26(docs):
     return wan26
 
 
+def read_happywan(docs):
+    pages = re.findall(r"\[(happywan(?:-prime(?:-us)?)?)\]\(/help/en/model-studio/([\w\-]+)\)", fetch(docs, "model-list-video-generation"))
+    if not pages:
+        sys.exit("The video list has no HappyWan entry; nothing changed")
+    high = find(r"use an integer within \\\[2, (\d+)]", fetch(docs, "happywan-video-generation-api-reference"), "HappyWan's duration").group(1)
+    return {model: (regions_of(docs, model, slug), high) for model, slug in pages}
+
+
 def read_wan27_edit(docs):
     slug = re.search(r"\[wan2\.7-videoedit]\(/help/en/model-studio/([\w\-]+)\)", fetch(docs, "model-list-video-generation"))
     if not slug:
@@ -753,7 +762,7 @@ SEED = '[params.seed]\nlabel = "Seed"\ntype = "integer"\nmin = 0\nmax = 21474836
 
 def address_params(regions):
     offered = [r for r in REGIONS if r in regions]
-    default = next(r for r in ("eu-central-1", "ap-southeast-1", "cn-beijing") if r in offered)
+    default = next(r for r in ("eu-central-1", "ap-southeast-1", "cn-beijing", "us-east-1") if r in offered)
     opts = "".join(f'  {{ value = "{r}", label = "{REGIONS[r]}" }},\n' for r in offered)
     return [f'[params.region]\nlabel = "Region"\ntype = "select"\ndefault = "{default}"\noptions = [\n{opts}]\n'
             'note = "The region your workspace and API key belong to."\n',
@@ -1336,6 +1345,33 @@ def render_wan27_edit(regions, res, res_default, least, high, most, label, descr
     return "\n".join(parts + address_params(regions))
 
 
+def render_happywan(model, regions, high, label, description):
+    label = label or HAPPYWAN[model]
+    description = description or f"{label} through Alibaba Cloud Model Studio."
+    prime = "prime" in model
+    ratios = ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"] + (["UHD", "DCI"] if prime else [])
+    parts = [header(model, label, description)
+             .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')
+             .replace('prompt = "required"', 'prompt = "optional"')
+             + 'image_url_param = "image_urls"\nslots = ["first_frame", "last_frame", "reference_image", "reference_video", "reference_audio"]\n'
+             'media_lists = ["image_urls", "reference_image", "reference_video", "reference_audio"]\nduration_param_name = "duration"\n',
+             select("reference_task_type", "Task type", "auto", [(v, v) for v in ("auto", "reference", "edit", "extend")],
+                    "Text and first or last frame tasks use `auto`. `edit` always sends ratio `adaptive` and duration -1. "
+                    "`extend` takes videos only and always sends ratio `adaptive`."),
+             select("resolution", "Resolution", "1080P", [(v, v) for v in ["480P", "720P", "1080P"] + (["4K"] if prime else [])], "Output resolution.")]
+    if prime:
+        parts.append(select("dynamic_range", "Dynamic range", "sdr", [("sdr", "sdr"), ("hdr", "hdr")], "`hdr` needs resolution `4K`."))
+    parts += [select("ratio", "Aspect ratio", "adaptive", [(v, v) for v in ratios],
+                     "`adaptive` follows the input media and the prompt." + (" `UHD` and `DCI` need resolution `4K`." if prime else "")),
+              f'[params.duration]\nlabel = "Duration"\ntype = "integer"\ndefault = -1\nmin = -1\nmax = {high}\n'
+              f'note = "Seconds, 2 to {high}; -1 lets the model choose."\n',
+              boolean("audio", "Audio", "true", "Whether the video has sound."),
+              boolean("return_last_frame", "Return last frame", "false", "Also save the last frame as a JPEG."),
+              select("output_format", "Output format", "mp4", [("mp4", "mp4"), ("mov", "mov")], "Video file format."),
+              boolean("watermark", "Watermark", "false", "Add a watermark.")]
+    return "\n".join(parts + address_params(regions))
+
+
 def render_wan26_i2v(model, regions, res, res_default, least, high, default, most, label, description):
     label = label or "Wan 2.6 Image to Video" + (" Flash" if model.endswith("flash") else "")
     description = description or f"{label}: video from one picture, with an optional sound, through Alibaba Cloud Model Studio."
@@ -1483,6 +1519,7 @@ def main():
     style = unsaved(read_style, ap.parse_args().docs)
     vidu_startend = unsaved(read_vidu_startend, ap.parse_args().docs)
     wan27_edit = unsaved(read_wan27_edit, ap.parse_args().docs)
+    happywan = unsaved(read_happywan, ap.parse_args().docs)
     made.update(render_wan27_video(unsaved(read_wan27_video, ap.parse_args().docs)))
     painting = unsaved(read_painting, ap.parse_args().docs)
     virtualmodel = unsaved(read_virtualmodel, ap.parse_args().docs)
@@ -1717,6 +1754,14 @@ def main():
         made[old] = render_wan27_edit(*wan27_edit, kept.get("label"), kept.get("description"))
     elif wan27_edit is not None:
         old.unlink(missing_ok=True)
+    for model in HAPPYWAN if happywan is not None else ():
+        old = ENGINE / "endpoints" / "VID-Models" / f"{model}.toml"
+        if model in happywan:
+            kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+            made[old] = render_happywan(model, *happywan[model], kept.get("label"), kept.get("description"))
+        else:
+            old.unlink(missing_ok=True)
+            (ENGINE / "profiles" / "standby" / "VID" / f"{model}.yaml").unlink(missing_ok=True)
     old = OUT / "wanx-x-painting.toml"
     if painting:
         kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
