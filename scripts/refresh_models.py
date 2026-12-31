@@ -335,6 +335,14 @@ def read_lipsync(docs):
     return regions_of(docs, "pixverse/pixverse-lipsync", "pixverse-lipsync", zh=True), voices, most
 
 
+def read_motioncontrol(docs):
+    if not re.search(r"\[pixverse/pixverse-motioncontrol\]\(", fetch(docs, "model-list-video-generation", zh=True)):
+        return ()
+    ref = fetch(docs, "pixverse-motioncontrol-api-reference", zh=True)
+    tiers = find(r"<strong>resolution</strong>[\s\S]*?取值范围：((?:`\w+`、?)+)", ref, "the motion-control resolutions").group(1)
+    return regions_of(docs, "pixverse/pixverse-motioncontrol", "pixverse-motioncontrol", zh=True), re.findall(r"\w+", tiers)
+
+
 def read_wan3(docs):
     pages = re.findall(r"\[(wan3\.0-video(?:-prime)?)\]\(/help/en/model-studio/([\w\-]+)\)", fetch(docs, "model-list-video-generation"))
     if not pages:
@@ -373,7 +381,7 @@ def read_all(docs):
         "agent": find(r"Qwen-Image ([\d.]+) defaults to `agent`", ref, "who defaults to agent").group(1),
     }
     models = {model: regions_of(docs, model, slug) for model, slug in pages}
-    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs), unsaved(read_pixverse, docs), {m: unsaved(lambda d: read_pixverse_zh(d, m), docs) for m in PIXVERSE_ZH}, unsaved(read_vidu_i2v, docs), unsaved(read_wan3, docs), unsaved(read_lipsync, docs)
+    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs), unsaved(read_pixverse, docs), {m: unsaved(lambda d: read_pixverse_zh(d, m), docs) for m in PIXVERSE_ZH}, unsaved(read_vidu_i2v, docs), unsaved(read_wan3, docs), unsaved(read_lipsync, docs), unsaved(read_motioncontrol, docs)
 
 
 def q(s):
@@ -660,6 +668,18 @@ def render_lipsync(regions, voices, most, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def render_motioncontrol(regions, tiers, label, description):
+    label = label or "PixVerse Motion Control"
+    description = description or "PixVerse motion control: the person in a picture makes the moves of a clip, through Alibaba Cloud Model Studio (Beijing only)."
+    parts = [header("pixverse-motioncontrol", label, description, "pixverse/pixverse-motioncontrol")
+             .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')
+             .replace('prompt = "required"', 'prompt = "none"')
+             + 'slots = ["reference_image", "reference_video"]\n',
+             select("resolution", "Resolution", "720P", [(v, v) for v in tiers], "Output resolution."),
+             boolean("watermark", "Watermark", "false", "Add a watermark.")]
+    return "\n".join(parts + address_params(regions))
+
+
 def render_vidu_i2v(model, regions, res, res_default, duration, audio, label, description):
     label = label or f"{VIDU_I2V[model]} Image to Video"
     description = description or f"{VIDU_I2V[model]} video from one picture through Alibaba Cloud Model Studio (Beijing only)."
@@ -727,7 +747,7 @@ def render(model, regions, rules, label, description):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
-    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse, pixverse_zh, vidu_i2v, wan3, lipsync = read_all(ap.parse_args().docs)
+    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse, pixverse_zh, vidu_i2v, wan3, lipsync, motioncontrol = read_all(ap.parse_args().docs)
     made = {}
     for model, regions in models.items():
         old = OUT / f"{model}.toml"
@@ -811,6 +831,12 @@ def main():
         kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
         made[old] = render_lipsync(*lipsync, kept.get("label"), kept.get("description"))
     elif lipsync is not None:
+        old.unlink(missing_ok=True)
+    old = ENGINE / "endpoints" / "VID-Models" / "pixverse-motioncontrol.toml"
+    if motioncontrol:
+        kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+        made[old] = render_motioncontrol(*motioncontrol, kept.get("label"), kept.get("description"))
+    elif motioncontrol is not None:
         old.unlink(missing_ok=True)
     for model in VIDU_I2V if vidu_i2v else ():
         old = ENGINE / "endpoints" / "VID-Models" / f"{model}-img2video.toml"

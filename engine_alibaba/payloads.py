@@ -129,6 +129,8 @@ def build_input(
 
     if spec.model == "pixverse/pixverse-lipsync":
         return _lipsync_body(spec, parameters, prompt, item), warnings
+    if spec.model == "pixverse/pixverse-motioncontrol":
+        return _motioncontrol_body(spec, parameters, item), warnings
 
     media = _media(spec.model, item)
     task = parameters.get("reference_task_type")
@@ -393,6 +395,16 @@ def _lipsync_body(spec: EndpointSpec, parameters: dict, prompt: str, item: Input
         media.append({"type": "audio_url", "url": sounds[0]})
     else:
         media += [{"type": "lip_sync_tts_speaker_id", "id": voice}, {"type": "lip_sync_tts_content", "content": prompt}]
+    return {"input": {"media": media}, "parameters": parameters}
+
+
+def _motioncontrol_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> dict:
+    media = []
+    for slot, kind in (("reference_image", "image_url"), ("reference_video", "video_url")):
+        urls = (item.references or {}).get(slot, [])
+        if len(urls) != 1:
+            raise EngineError(f"{spec.model} takes 1 {slot}; {item.path.name} has {len(urls)}")
+        media.append({"type": kind, "url": urls[0]})
     return {"input": {"media": media}, "parameters": parameters}
 
 
