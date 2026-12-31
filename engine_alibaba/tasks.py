@@ -88,6 +88,9 @@ def output_urls(record: dict) -> list[str]:
         # Wan 2.6 answers with one choice per picture.
         return [part["image"] for choice in record["choices"]
                 for part in (choice.get("message") or {}).get("content") or [] if part.get("image")]
+    if record.get("render_urls"):
+        # The poster model's bg_urls are the backgrounds without words; only the posters are kept.
+        return list(record["render_urls"])
     if record.get("results"):
         # Wan 2.5 and earlier: one result per picture; a failed one carries no url.
         return [result["url"] for result in record["results"] if result.get("url")]

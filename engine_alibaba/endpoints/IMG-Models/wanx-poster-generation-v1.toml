@@ -1,0 +1,115 @@
+id = "wanx-poster-generation-v1"
+label = "Wan Poster Generation"
+category = "IMG"
+platform = "alibaba"
+endpoint = "wanx-poster-generation-v1"
+description = "Wan Poster Generation: a poster with its title and words laid out, through Alibaba Cloud Model Studio. Alibaba offers it as a free trial only."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "image"
+prompt = "required"
+max_images = 0
+
+[params.title]
+label = "Title"
+type = "text"
+max_length = 30
+
+[params.sub_title]
+label = "Subtitle"
+type = "text"
+max_length = 30
+
+[params.body_text]
+label = "Body text"
+type = "text"
+max_length = 50
+
+[params.wh_ratios]
+label = "Layout"
+type = "select"
+default = "横版"
+options = [
+  { value = "横版", label = "Landscape (横版)" },
+  { value = "竖版", label = "Portrait (竖版)" },
+]
+
+[params.lora_name]
+label = "Style"
+type = "select"
+default = ""
+options = [
+  { value = "", label = "None" },
+  { value = "2D插画1", label = "2D插画1" },
+  { value = "2D插画2", label = "2D插画2" },
+  { value = "浩瀚星云", label = "浩瀚星云" },
+  { value = "浓郁色彩", label = "浓郁色彩" },
+  { value = "光线粒子", label = "光线粒子" },
+  { value = "透明玻璃", label = "透明玻璃" },
+  { value = "剪纸工艺", label = "剪纸工艺" },
+  { value = "折纸工艺", label = "折纸工艺" },
+  { value = "中国水墨", label = "中国水墨" },
+  { value = "中国刺绣", label = "中国刺绣" },
+  { value = "真实场景", label = "真实场景" },
+  { value = "2D卡通", label = "2D卡通" },
+  { value = "儿童水彩", label = "儿童水彩" },
+  { value = "赛博背景", label = "赛博背景" },
+  { value = "浅蓝抽象", label = "浅蓝抽象" },
+  { value = "深蓝抽象", label = "深蓝抽象" },
+  { value = "抽象点线", label = "抽象点线" },
+  { value = "童话油画", label = "童话油画" },
+]
+
+[params.lora_weight]
+label = "Style weight"
+type = "number"
+default = 0.8
+min = 0
+max = 1
+note = "Closer to 1 shows the style more. Needs a style."
+
+[params.ctrl_ratio]
+label = "Blank space weight"
+type = "number"
+default = 0.7
+min = 0
+max = 1
+note = "Closer to 1 leaves more room for the words, but may harm the background."
+
+[params.ctrl_step]
+label = "Blank space steps"
+type = "number"
+default = 0.7
+min = 0.01
+max = 1
+note = "Above 0, up to 1. Closer to 1 leaves more room for the words, but may harm the background."
+
+[params.creative_title_layout]
+label = "Creative title layout"
+type = "boolean"
+default = false
+note = "Lay the title out creatively."
+
+[params.generate_num]
+label = "Posters"
+type = "integer"
+default = 1
+min = 1
+max = 4
+
+[params.region]
+label = "Region"
+type = "select"
+default = "cn-beijing"
+options = [
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

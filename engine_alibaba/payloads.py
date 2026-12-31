@@ -90,6 +90,8 @@ def build_input(
         return _old_wan_image_body(spec, parameters, prompt, item), warnings
     if spec.model == "wanx-sketch-to-image-lite":
         return _sketch_body(spec, parameters, prompt, item), warnings
+    if spec.model == "wanx-poster-generation-v1":
+        return _poster_body(spec, parameters, prompt, item), warnings
     if spec.model.startswith("vidu/") and spec.model.endswith("_reference2image"):
         return _vidu_image_body(spec, parameters, prompt, item), warnings
     if spec.model == "kling/kling-v4-long-image-generation":
@@ -187,6 +189,26 @@ def _sketch_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputF
     # Alibaba draws four, and bills four, when n is left out.
     parameters.setdefault("n", 1)
     return {"input": {"prompt": prompt, "sketch_image_url": _inline(pictures[0])}, "parameters": parameters}
+
+
+def _poster_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
+    if item.reference_urls:
+        raise EngineError(f"{spec.model} takes words only, no pictures; {item.path.name} has {len(item.reference_urls)}")
+    inputs: dict[str, Any] = {"generate_mode": "generate"}  # sr and hrf need a code from an earlier answer
+    for key in ("title", "sub_title", "body_text"):
+        text = parameters.pop(key, "")
+        most = spec.params[key]["max_length"]
+        if len(text) > most:
+            raise EngineError(f"{spec.model} {key} takes at most {most} characters; it has {len(text)}")
+        if text:
+            inputs[key] = text
+    if "title" not in inputs:
+        raise EngineError(f"{spec.model} needs a title: set the title setting")
+    chinese = any("\u4e00" <= c <= "\u9fff" for c in prompt)
+    if (len(prompt) if chinese else len(prompt.split())) > 50:
+        raise EngineError(f"{spec.model} takes at most 50 {'characters' if chinese else 'words'}; {item.path.name} has more")
+    inputs["prompt_text_zh" if chinese else "prompt_text_en"] = prompt
+    return {"input": {**inputs, **parameters}, "parameters": {}}
 
 
 def _vidu_image_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:

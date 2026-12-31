@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu and sketch picture TOMLs from Alibaba's picture lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch and poster picture TOMLs from Alibaba's picture lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -199,6 +199,20 @@ def read_sketch(docs):
     return regions_of(docs, "wanx-sketch-to-image-lite", "wanx-sketch-to-image-lite", zh=True), styles
 
 
+def read_poster(docs):
+    if not re.search(r"\[wanx-poster-generation-v1\]\(", fetch(docs, "model-list-image-generation", zh=True)):
+        return None
+    ref = fetch(docs, "creative-poster-generation", zh=True)
+    accordion = find(r'(?s)<Accordion title="海报风格枚举值及图示"[^>]*>(.*?)</Accordion>', ref, "the poster styles").group(1)
+    styles = re.findall(r"(?m)^\s*- (\S+)\s*$", accordion)
+    if not styles:
+        sys.exit("The reference no longer says the poster styles")
+    most = {key: int(find(rf"(?s)<strong>{key.replace('_', chr(92) * 2 + '_')}</strong>.*?最多(\d+)个字符", ref, f"the {key} limit").group(1))
+            for key in ("title", "sub_title", "body_text")}
+    low, high = find(r"(?s)generate\\_num</strong>.*?\\\[(\d+),(\d+)]", ref, "the generate_num range").groups()
+    return regions_of(docs, "wanx-poster-generation-v1", "wanx-poster-generation-v1", zh=True), styles, most, int(low), int(high)
+
+
 def read_all(docs):
     listing = fetch(docs, "model-list-image-generation")
     pages = re.findall(r"\[(qwen-image-[\w.\-]+)\]\(/help/en/model-studio/([\w\-]+)\)", listing)
@@ -216,7 +230,7 @@ def read_all(docs):
         "agent": find(r"Qwen-Image ([\d.]+) defaults to `agent`", ref, "who defaults to agent").group(1),
     }
     models = {model: regions_of(docs, model, slug) for model, slug in pages}
-    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs)
+    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs)
 
 
 def q(s):
@@ -377,6 +391,25 @@ def render_sketch(regions, styles, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def render_poster(regions, styles, most, low, high, label, description):
+    label = label or "Wan Poster Generation"
+    description = description or f"{label}: a poster with its title and words laid out, through Alibaba Cloud Model Studio. Alibaba offers it as a free trial only."
+    words = [f'[params.{key}]\nlabel = "{name}"\ntype = "text"\nmax_length = {most[key]}\n'
+             for key, name in (("title", "Title"), ("sub_title", "Subtitle"), ("body_text", "Body text"))]
+    parts = [header("wanx-poster-generation-v1", label, description) + "max_images = 0\n", *words,
+             select("wh_ratios", "Layout", "横版", [("横版", "Landscape (横版)"), ("竖版", "Portrait (竖版)")]),
+             select("lora_name", "Style", "", [("", "None"), *((v, v) for v in styles)]),
+             '[params.lora_weight]\nlabel = "Style weight"\ntype = "number"\ndefault = 0.8\nmin = 0\nmax = 1\n'
+             'note = "Closer to 1 shows the style more. Needs a style."\n',
+             '[params.ctrl_ratio]\nlabel = "Blank space weight"\ntype = "number"\ndefault = 0.7\nmin = 0\nmax = 1\n'
+             'note = "Closer to 1 leaves more room for the words, but may harm the background."\n',
+             '[params.ctrl_step]\nlabel = "Blank space steps"\ntype = "number"\ndefault = 0.7\nmin = 0.01\nmax = 1\n'
+             'note = "Above 0, up to 1. Closer to 1 leaves more room for the words, but may harm the background."\n',
+             boolean("creative_title_layout", "Creative title layout", "false", "Lay the title out creatively."),
+             f'[params.generate_num]\nlabel = "Posters"\ntype = "integer"\ndefault = 1\nmin = {low}\nmax = {high}\n']
+    return "\n".join(parts + address_params(regions))
+
+
 def render(model, regions, rules, label, description):
     ver = model.removeprefix("qwen-image-").split("-")[0]
     new = ver in rules["new"]
@@ -408,7 +441,7 @@ def render(model, regions, rules, label, description):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
-    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch = read_all(ap.parse_args().docs)
+    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster = read_all(ap.parse_args().docs)
     made = {}
     for model, regions in models.items():
         old = OUT / f"{model}.toml"
@@ -444,6 +477,13 @@ def main():
     else:
         old.unlink(missing_ok=True)
         (ENGINE / "profiles" / "standby" / "IMG" / "wanx-sketch-to-image-lite.yaml").unlink(missing_ok=True)
+    old = OUT / "wanx-poster-generation-v1.toml"
+    if poster:
+        kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+        made[old] = render_poster(*poster, kept.get("label"), kept.get("description"))
+    else:
+        old.unlink(missing_ok=True)
+        (ENGINE / "profiles" / "standby" / "IMG" / "wanx-poster-generation-v1.yaml").unlink(missing_ok=True)
     for stale in OUT.glob("qwen-image-*.toml"):
         if stale not in made:
             stale.unlink()

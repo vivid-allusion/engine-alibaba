@@ -239,6 +239,8 @@ class Engine:
             path = I2I_TASK_PATH if spec.model.startswith("wan2.5-i2i") else T2I_TASK_PATH
         if spec.model == "wanx-sketch-to-image-lite":
             path = I2I_TASK_PATH
+        if spec.model == "wanx-poster-generation-v1":
+            path = T2I_TASK_PATH
         job = tasks.submit(self._make_request(prefix, retries=0), path, {"model": spec.model, **payload},
                            headers=headers, emit=self._emit, prefix=prefix)
         return tasks.await_job(
