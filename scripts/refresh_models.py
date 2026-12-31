@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch and poster picture TOMLs from Alibaba's picture lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster and picture-edit TOMLs from Alibaba's picture lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -213,6 +213,17 @@ def read_poster(docs):
     return regions_of(docs, "wanx-poster-generation-v1", "wanx-poster-generation-v1", zh=True), styles, most, int(low), int(high)
 
 
+def read_imageedit(docs):
+    if not re.search(r"\[wanx2\.1-imageedit\]\(", fetch(docs, "model-list-image-generation")):
+        return None
+    ref = fetch(docs, "wanx-image-edit-api-reference")
+    section = find(r"(?s)Currently supported functions:(.*?)<strong>base", ref, "the functions").group(1)
+    functions = [f.replace("\\", "") for f in re.findall(r"(?m)^\s*- ([a-z\\_]+): .*?techniques\]", section)]
+    if not functions:
+        sys.exit("The reference no longer lists the functions")
+    return regions_of(docs, "wanx2.1-imageedit", "wanx2-1-imageedit"), functions
+
+
 def read_all(docs):
     listing = fetch(docs, "model-list-image-generation")
     pages = re.findall(r"\[(qwen-image-[\w.\-]+)\]\(/help/en/model-studio/([\w\-]+)\)", listing)
@@ -230,7 +241,7 @@ def read_all(docs):
         "agent": find(r"Qwen-Image ([\d.]+) defaults to `agent`", ref, "who defaults to agent").group(1),
     }
     models = {model: regions_of(docs, model, slug) for model, slug in pages}
-    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs)
+    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs)
 
 
 def q(s):
@@ -410,6 +421,27 @@ def render_poster(regions, styles, most, low, high, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def render_imageedit(regions, functions, label, description):
+    label = label or "Wanx 2.1 Image Edit"
+    description = description or f"{label}: edits a picture by words, with a mask, or by one of {len(functions)} functions, through Alibaba Cloud Model Studio."
+
+    def number(key, name, typ, default, low, high, note):
+        return (f'[params.{key}]\nlabel = "{name}"\ntype = "{typ}"\ndefault = {default}\nmin = {low}\nmax = {high}\n'
+                f'note = {q(note)}\n')
+
+    parts = [header("wanx2.1-imageedit", label, description) + "max_images = 2\n",
+             select("function", "Function", "description_edit", [(f, f) for f in functions],
+                    "The first picture is the one edited. description_edit_with_mask also takes a second, the mask."),
+             '[params.n]\nlabel = "Pictures"\ntype = "integer"\ndefault = 1\nmin = 1\nmax = 4\n',
+             SEED, boolean("watermark", "Watermark", "false", "Add a watermark."),
+             number("strength", "Strength", "number", 0.5, 0, 1, "stylization_all and description_edit only."),
+             *(number(f"{side}_scale", f"{side.capitalize()} scale", "number", 1.0, 1, 2, "expand only.")
+               for side in ("top", "bottom", "left", "right")),
+             number("upscale_factor", "Upscale factor", "integer", 1, 1, 4, "super_resolution only."),
+             boolean("is_sketch", "Sketch", "false", "doodle only: the picture is a line drawing.")]
+    return "\n".join(parts + address_params(regions))
+
+
 def render(model, regions, rules, label, description):
     ver = model.removeprefix("qwen-image-").split("-")[0]
     new = ver in rules["new"]
@@ -441,7 +473,7 @@ def render(model, regions, rules, label, description):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
-    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster = read_all(ap.parse_args().docs)
+    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit = read_all(ap.parse_args().docs)
     made = {}
     for model, regions in models.items():
         old = OUT / f"{model}.toml"
@@ -484,6 +516,13 @@ def main():
     else:
         old.unlink(missing_ok=True)
         (ENGINE / "profiles" / "standby" / "IMG" / "wanx-poster-generation-v1.yaml").unlink(missing_ok=True)
+    old = OUT / "wanx2.1-imageedit.toml"
+    if imageedit:
+        kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+        made[old] = render_imageedit(*imageedit, kept.get("label"), kept.get("description"))
+    else:
+        old.unlink(missing_ok=True)
+        (ENGINE / "profiles" / "standby" / "IMG" / "wanx2.1-imageedit.yaml").unlink(missing_ok=True)
     for stale in OUT.glob("qwen-image-*.toml"):
         if stale not in made:
             stale.unlink()

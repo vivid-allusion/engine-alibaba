@@ -90,6 +90,8 @@ def build_input(
         return _old_wan_image_body(spec, parameters, prompt, item), warnings
     if spec.model == "wanx-sketch-to-image-lite":
         return _sketch_body(spec, parameters, prompt, item), warnings
+    if spec.model == "wanx2.1-imageedit":
+        return _imageedit_body(spec, parameters, prompt, item), warnings
     if spec.model == "wanx-poster-generation-v1":
         return _poster_body(spec, parameters, prompt, item), warnings
     if spec.model.startswith("vidu/") and spec.model.endswith("_reference2image"):
@@ -189,6 +191,29 @@ def _sketch_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputF
     # Alibaba draws four, and bills four, when n is left out.
     parameters.setdefault("n", 1)
     return {"input": {"prompt": prompt, "sketch_image_url": _inline(pictures[0])}, "parameters": parameters}
+
+
+_IMAGEEDIT_ONLY = {"strength": ("stylization_all", "description_edit"), "top_scale": ("expand",), "bottom_scale": ("expand",),
+                   "left_scale": ("expand",), "right_scale": ("expand",), "upscale_factor": ("super_resolution",),
+                   "is_sketch": ("doodle",)}
+
+
+def _imageedit_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
+    pictures = item.reference_urls
+    function = parameters.pop("function", "description_edit")
+    masked = function == "description_edit_with_mask"
+    if len(pictures) != 1 + masked:
+        raise EngineError(f"{spec.model} {function} takes {'2 pictures, the one to edit and the mask' if masked else 'exactly 1 picture, the one to edit'}; "
+                          f"{item.path.name} has {len(pictures)}")
+    for key, functions in _IMAGEEDIT_ONLY.items():
+        if function not in functions:
+            parameters.pop(key, None)
+    # Alibaba draws four, and bills four, when n is left out.
+    parameters.setdefault("n", 1)
+    inputs = {"prompt": prompt, "function": function, "base_image_url": _inline(pictures[0])}
+    if masked:
+        inputs["mask_image_url"] = _inline(pictures[1])
+    return {"input": inputs, "parameters": parameters}
 
 
 def _poster_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:

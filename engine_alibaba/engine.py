@@ -237,7 +237,7 @@ class Engine:
         path = IMAGE_TASK_PATH if spec.category == "IMG" else SUBMIT_PATH
         if spec.model.startswith(OLD_WAN_IMAGES):
             path = I2I_TASK_PATH if spec.model.startswith("wan2.5-i2i") else T2I_TASK_PATH
-        if spec.model == "wanx-sketch-to-image-lite":
+        if spec.model in ("wanx-sketch-to-image-lite", "wanx2.1-imageedit"):
             path = I2I_TASK_PATH
         if spec.model == "wanx-poster-generation-v1":
             path = T2I_TASK_PATH
