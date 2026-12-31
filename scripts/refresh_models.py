@@ -1,9 +1,9 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image and Kling picture TOMLs from Alibaba's picture lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling and Vidu picture TOMLs from Alibaba's picture lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
 
-Nothing is written unless every page was read and the lists name a Qwen-Image, a Wan 2.7/2.6 and a Kling model.
+Nothing is written unless every page was read and the lists name a Qwen-Image, a Wan 2.7/2.6, a Kling and a Vidu model.
 """
 import argparse
 import json
@@ -14,7 +14,7 @@ import urllib.request
 from pathlib import Path
 
 BASE = "https://www.alibabacloud.com/help/en/model-studio/"
-BASE_ZH = "https://help.aliyun.com/zh/model-studio/"  # the only list with the Kling pictures
+BASE_ZH = "https://help.aliyun.com/zh/model-studio/"  # the only list with the Kling pictures and most Vidu ones
 ENGINE = Path(__file__).resolve().parent.parent / "engine_alibaba"
 OUT = ENGINE / "endpoints" / "IMG-Models"
 REGIONS = {  # code: label, in the order the settings offer them
@@ -55,6 +55,10 @@ I2I_SIZES = [("auto", "Auto"), ("1280*1280", "1280×1280 (1:1)"), ("1024*1024", 
 KLING = {  # model: label of a new file
     "kling-v4-image-generation": "Kling v4 Image", "kling-v4-long-image-generation": "Kling v4 Long Image",
     "kling-v3-image-generation": "Kling v3 Image", "kling-v3-omni-image-generation": "Kling v3 Omni Image",
+}
+VIDU = {  # model: label of a new file
+    "vidu-image": "Vidu Image", "vidu-image-pro": "Vidu Image Pro", "vidu-image-lite": "Vidu Image Lite",
+    "viduq2-fast": "Vidu Q2 Fast Image", "viduq2-pro": "Vidu Q2 Pro Image", "viduq3-fast": "Vidu Q3 Fast Image",
 }
 LONG_LABELS = {"webpage": "Web page", "ecommerce": "Shop page", "short": "Short", "medium": "Medium", "long": "Long"}
 
@@ -162,6 +166,29 @@ def read_kling(docs):
     return kling
 
 
+def read_vidu(docs, english):
+    def named(listing):
+        return dict(re.findall(r"\[vidu/([\w.\-]+?)\\?_reference2image\]\(/(?:help/en|zh)/model-studio/([\w\-]+)\)", listing))
+
+    pages = {m: slug for m, slug in named(fetch(docs, "model-list-image-generation", zh=True)).items() if m in VIDU}
+    if not pages:
+        sys.exit("The China picture list has no Vidu entry; nothing changed")
+    ref = fetch(docs, "vidu-image-generation-api-reference", zh=True)
+    sizes = {name: re.findall(r"(\d+)\\\*(\d+)", table)
+             for names, table in re.findall(r"(?ms)^### ([^\n]*?) <span[^\n]*\n(.*?)(?=^### |\Z)", ref)
+             for name in names.split("、")}
+    english = named(english)
+    vidu = {}
+    for model, slug in pages.items():
+        if not sizes.get(model):
+            sys.exit(f"The reference no longer says {model}'s sizes")
+        regions = regions_of(docs, model, slug, zh=True)
+        if model in english:
+            regions |= regions_of(docs, model, english[model])
+        vidu[model] = regions, [(f"{w}*{h}",) * 2 for w, h in sizes[model]]
+    return vidu
+
+
 def read_all(docs):
     listing = fetch(docs, "model-list-image-generation")
     pages = re.findall(r"\[(qwen-image-[\w.\-]+)\]\(/help/en/model-studio/([\w\-]+)\)", listing)
@@ -179,7 +206,7 @@ def read_all(docs):
         "agent": find(r"Qwen-Image ([\d.]+) defaults to `agent`", ref, "who defaults to agent").group(1),
     }
     models = {model: regions_of(docs, model, slug) for model, slug in pages}
-    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs)
+    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing)
 
 
 def q(s):
@@ -317,6 +344,16 @@ def render_kling(model, spec, label, description):
     return "\n".join(parts + [region, workspace])
 
 
+def render_vidu(model, regions, sizes, label, description):
+    label = label or VIDU[model]
+    description = description or f"{label}: pictures from words and from up to 14 pictures, through Alibaba Cloud Model Studio."
+    parts = [header(f"{model}-reference2image", label, description, f"vidu/{model}_reference2image")]
+    parts.append(size_param("1024*1024", sizes, "Output size, width*height."))
+    parts.append(boolean("watermark", "Watermark", "false", "Add a watermark."))
+    parts.append(SEED.replace("when empty.", "when empty or 0."))
+    return "\n".join(parts + address_params(regions))
+
+
 def render(model, regions, rules, label, description):
     ver = model.removeprefix("qwen-image-").split("-")[0]
     new = ver in rules["new"]
@@ -348,7 +385,7 @@ def render(model, regions, rules, label, description):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
-    models, rules, wan, most, old_wan, old_most, zimage, kling = read_all(ap.parse_args().docs)
+    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu = read_all(ap.parse_args().docs)
     made = {}
     for model, regions in models.items():
         old = OUT / f"{model}.toml"
@@ -373,10 +410,15 @@ def main():
         old = OUT / f"{model}.toml"
         kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
         made[old] = render_kling(model, spec, kept.get("label"), kept.get("description"))
+    for model, spec in vidu.items():
+        old = OUT / f"{model}-reference2image.toml"
+        kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+        made[old] = render_vidu(model, *spec, kept.get("label"), kept.get("description"))
     for stale in OUT.glob("qwen-image-*.toml"):
         if stale not in made:
             stale.unlink()
-    for model in (WAN.keys() - wan.keys()) | (OLD_WAN.keys() - old_wan.keys()) | (KLING.keys() - kling.keys()):
+    for model in (WAN.keys() - wan.keys()) | (OLD_WAN.keys() - old_wan.keys()) | (KLING.keys() - kling.keys()) | {
+            f"{m}-reference2image" for m in VIDU.keys() - vidu.keys()}:
         (OUT / f"{model}.toml").unlink(missing_ok=True)
         (ENGINE / "profiles" / "standby" / "IMG" / f"{model}.yaml").unlink(missing_ok=True)
     for path, text in made.items():

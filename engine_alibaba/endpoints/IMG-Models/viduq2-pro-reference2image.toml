@@ -1,0 +1,78 @@
+id = "viduq2-pro-reference2image"
+label = "Vidu Q2 Pro Image"
+category = "IMG"
+platform = "alibaba"
+endpoint = "vidu/viduq2-pro_reference2image"
+description = "Vidu Q2 Pro Image: pictures from words and from up to 14 pictures, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "image"
+prompt = "required"
+
+[params.size]
+label = "Size"
+type = "select"
+default = "1024*1024"
+options = [
+  { value = "1024*1024", label = "1024*1024" },
+  { value = "768*1376", label = "768*1376" },
+  { value = "848*1264", label = "848*1264" },
+  { value = "896*1200", label = "896*1200" },
+  { value = "928*1152", label = "928*1152" },
+  { value = "1152*928", label = "1152*928" },
+  { value = "1200*896", label = "1200*896" },
+  { value = "1264*848", label = "1264*848" },
+  { value = "1376*768", label = "1376*768" },
+  { value = "1584*672", label = "1584*672" },
+  { value = "2048*2048", label = "2048*2048" },
+  { value = "1536*2752", label = "1536*2752" },
+  { value = "1696*2528", label = "1696*2528" },
+  { value = "1792*2400", label = "1792*2400" },
+  { value = "1856*2304", label = "1856*2304" },
+  { value = "2304*1856", label = "2304*1856" },
+  { value = "2400*1792", label = "2400*1792" },
+  { value = "2528*1696", label = "2528*1696" },
+  { value = "2752*1536", label = "2752*1536" },
+  { value = "3168*1344", label = "3168*1344" },
+  { value = "4096*4096", label = "4096*4096" },
+  { value = "3072*5504", label = "3072*5504" },
+  { value = "3392*5056", label = "3392*5056" },
+  { value = "3584*4800", label = "3584*4800" },
+  { value = "3712*4608", label = "3712*4608" },
+  { value = "4608*3712", label = "4608*3712" },
+  { value = "4800*3584", label = "4800*3584" },
+  { value = "5056*3392", label = "5056*3392" },
+  { value = "5504*3072", label = "5504*3072" },
+  { value = "6336*2688", label = "6336*2688" },
+]
+note = "Output size, width*height."
+
+[params.watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Add a watermark."
+
+[params.seed]
+label = "Seed"
+type = "integer"
+min = 0
+max = 2147483647
+note = "Random when empty or 0."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "cn-beijing"
+options = [
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

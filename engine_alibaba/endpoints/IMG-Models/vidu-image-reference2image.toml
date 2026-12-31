@@ -3,7 +3,7 @@ label = "Vidu Image"
 category = "IMG"
 platform = "alibaba"
 endpoint = "vidu/vidu-image_reference2image"
-description = "Vidu pictures from words and from up to fourteen pictures, through Alibaba Cloud Model Studio (Singapore only)."
+description = "Vidu pictures from words and from up to fourteen pictures, through Alibaba Cloud Model Studio."
 
 [pricing]
 note = "unset — take the price from the provider's own pricing page before shipping"
@@ -72,8 +72,9 @@ type = "select"
 default = "ap-southeast-1"
 options = [
   { value = "ap-southeast-1", label = "Singapore" },
+  { value = "cn-beijing", label = "China (Beijing)" },
 ]
-note = "Vidu pictures run in Singapore only."
+note = "The region your workspace and API key belong to."
 
 [params.workspace_id]
 label = "Workspace ID"

@@ -88,7 +88,7 @@ def build_input(
         return _wan_image_body(spec, parameters, prompt, item), warnings
     if spec.model.startswith(OLD_WAN_IMAGES):
         return _old_wan_image_body(spec, parameters, prompt, item), warnings
-    if spec.model == "vidu/vidu-image_reference2image":
+    if spec.model.startswith("vidu/") and spec.model.endswith("_reference2image"):
         return _vidu_image_body(spec, parameters, prompt, item), warnings
     if spec.model == "kling/kling-v4-long-image-generation":
         return _kling_long_body(spec, parameters, prompt, item), warnings
