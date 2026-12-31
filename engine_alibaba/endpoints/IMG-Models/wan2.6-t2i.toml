@@ -1,0 +1,74 @@
+id = "wan2.6-t2i"
+label = "Wan 2.6 Text to Image"
+category = "IMG"
+platform = "alibaba"
+endpoint = "wan2.6-t2i"
+description = "Wan 2.6 Text to Image: pictures from words, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "image"
+prompt = "required"
+
+[params.size]
+label = "Size"
+type = "select"
+default = "1280*1280"
+options = [
+  { value = "1280*1280", label = "1280×1280 (1:1)" },
+  { value = "1104*1472", label = "1104×1472 (3:4)" },
+  { value = "1472*1104", label = "1472×1104 (4:3)" },
+  { value = "960*1696", label = "960×1696 (9:16)" },
+  { value = "1696*960", label = "1696×960 (16:9)" },
+]
+note = "Output size."
+
+[params.n]
+label = "Pictures"
+type = "integer"
+default = 1
+min = 1
+max = 4
+
+[params.negative_prompt]
+label = "Negative prompt"
+type = "text"
+note = "What the picture should not show."
+
+[params.prompt_extend]
+label = "Prompt extend"
+type = "boolean"
+default = true
+note = "Let Alibaba rewrite the words before drawing."
+
+[params.watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Add a watermark."
+
+[params.seed]
+label = "Seed"
+type = "integer"
+min = 0
+max = 2147483647
+note = "Random when empty."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "eu-central-1"
+options = [
+  { value = "ap-southeast-1", label = "Singapore" },
+  { value = "cn-beijing", label = "China (Beijing)" },
+  { value = "us-east-1", label = "US (Virginia)" },
+  { value = "eu-central-1", label = "Germany (Frankfurt)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

@@ -85,8 +85,9 @@ def output_urls(record: dict) -> list[str]:
     """The pictures of a picture answer; else the video, then the last-frame picture when
     ``return_last_frame`` asked for it."""
     if record.get("choices"):
-        content = (record["choices"][0].get("message") or {}).get("content") or []
-        return [part["image"] for part in content if part.get("image")]
+        # Wan 2.6 answers with one choice per picture.
+        return [part["image"] for choice in record["choices"]
+                for part in (choice.get("message") or {}).get("content") or [] if part.get("image")]
     if not record.get("video_url"):
         return []
     return [str(record[key]) for key in ("video_url", "last_frame_url") if record.get(key)]

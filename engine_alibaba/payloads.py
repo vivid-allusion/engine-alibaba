@@ -77,7 +77,7 @@ def build_input(
         if "sample_rate" in parameters:
             parameters["sample_rate"] = _to_int(parameters["sample_rate"])
         return {"input": {"text": prompt, **parameters}}, warnings
-    if spec.model.startswith(("wan2.7-image", "qwen-image", "z-image")):
+    if spec.model.startswith(("wan2.7-image", "wan2.6-image", "wan2.6-t2i", "qwen-image", "z-image")):
         return _wan_image_body(spec, parameters, prompt, item), warnings
     if spec.model == "vidu/vidu-image_reference2image":
         return _vidu_image_body(spec, parameters, prompt, item), warnings
@@ -121,15 +121,20 @@ def build_input(
 def _wan_image_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
     """The pictures go before the words, as Alibaba reads them; a local file travels inside the request."""
     pictures = item.reference_urls
-    if spec.model.startswith("z-image") and pictures:
+    if spec.model.startswith(("z-image", "wan2.6-t2i")) and pictures:
         raise EngineError(f"{spec.model} takes words only, no pictures; {item.path.name} has {len(pictures)}")
+    if spec.model == "wan2.6-image" and not pictures:
+        raise EngineError(f"{spec.model} edits pictures and {item.path.name} has none; words alone go to wan2.6-t2i")
     most = spec.max_images
     if len(pictures) > most:
         raise EngineError(f"{spec.model} takes at most {most} pictures; {item.path.name} has {len(pictures)}")
     if spec.model.startswith("qwen-image"):
         if parameters.get("size") == "auto":
             del parameters["size"]
-    elif not spec.model.startswith("z-image"):
+    elif spec.model.startswith("wan2.6"):
+        # Alibaba draws four, and bills four, when n is left out.
+        parameters.setdefault("n", 1)
+    elif spec.model.startswith("wan2.7"):
         parameters.setdefault("size", "2K")
         if pictures and parameters["size"] == "4K":
             raise EngineError(f"4K is for words only: {item.path.name} has pictures, so pick 1K or 2K")

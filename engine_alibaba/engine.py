@@ -349,13 +349,14 @@ class Engine:
     def _workspace_url(self) -> str:
         params = self._profile.get("parameters") or {}
         workspace = str(params.get("workspace_id") or os.environ.get("ALIBABA_WORKSPACE_ID") or "").strip()
-        region = str(params.get("region") or os.environ.get("ALIBABA_REGION") or DEFAULT_REGION).strip()
+        declared = self._catalog.get(self._profile["endpoint"]).params.get("region") or {}
+        fallback = declared.get("default") or DEFAULT_REGION
+        region = str(params.get("region") or os.environ.get("ALIBABA_REGION") or fallback).strip()
         if not workspace:
             raise EngineError(
                 "No workspace id: set the workspace_id setting or ALIBABA_WORKSPACE_ID. Find it under "
                 "https://modelstudio.console.alibabacloud.com/ap-southeast-1/settings/workspace"
             )
-        declared = self._catalog.get(self._profile["endpoint"]).params.get("region") or {}
         offered = [str(option.get("value")) for option in declared.get("options") or ()]
         if region not in (offered or REGIONS):
             raise EngineError(
