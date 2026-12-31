@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit and picture-translation TOMLs from Alibaba's picture lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation and picture-erase TOMLs from Alibaba's picture lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -241,6 +241,16 @@ def read_translate(docs):
     return found
 
 
+def read_erase(docs):
+    if not re.search(r"\[image-erase-completion\]\(", fetch(docs, "model-list-image-generation")):
+        return None
+    ref = fetch(docs, "image-erase-completion-api-reference").replace("\\", "")
+    if not all(f"<strong>{key}</strong>" in ref for key in ("image_url", "mask_url")):
+        sys.exit("The reference no longer names image_url and mask_url")
+    switches = [k for k in ("fast_mode", "dilate_flag", "add_watermark") if f"<strong>{k}</strong>" in ref]
+    return regions_of(docs, "image-erase-completion", "image-erase-completion"), switches
+
+
 def read_all(docs):
     listing = fetch(docs, "model-list-image-generation")
     pages = re.findall(r"\[(qwen-image-[\w.\-]+)\]\(/help/en/model-studio/([\w\-]+)\)", listing)
@@ -258,7 +268,7 @@ def read_all(docs):
         "agent": find(r"Qwen-Image ([\d.]+) defaults to `agent`", ref, "who defaults to agent").group(1),
     }
     models = {model: regions_of(docs, model, slug) for model, slug in pages}
-    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs)
+    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs)
 
 
 def q(s):
@@ -470,6 +480,17 @@ def render_translate(model, regions, source, target, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def render_erase(regions, switches, label, description):
+    label = label or "Image Erase Completion"
+    description = description or f"{label}: erases what a mask marks in a picture and fills the gap, through Alibaba Cloud Model Studio."
+    notes = {"fast_mode": ("Fast mode", "false", "About four times quicker, with less detail."),
+             "dilate_flag": ("Dilate the mask", "true", "On when a program made the erase mask, off when you painted it by hand."),
+             "add_watermark": ("Watermark", "false", "Add a watermark.")}
+    parts = [header("image-erase-completion", label, description).replace('prompt = "required"', 'prompt = "none"') + "max_images = 3\n",
+             *(boolean(k, notes[k][0], notes[k][1], notes[k][2]) for k in switches)]
+    return "\n".join(parts + address_params(regions))
+
+
 def render(model, regions, rules, label, description):
     ver = model.removeprefix("qwen-image-").split("-")[0]
     new = ver in rules["new"]
@@ -501,7 +522,7 @@ def render(model, regions, rules, label, description):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
-    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate = read_all(ap.parse_args().docs)
+    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase = read_all(ap.parse_args().docs)
     made = {}
     for model, regions in models.items():
         old = OUT / f"{model}.toml"
@@ -559,6 +580,13 @@ def main():
         else:
             old.unlink(missing_ok=True)
             (ENGINE / "profiles" / "standby" / "IMG" / f"{model}.yaml").unlink(missing_ok=True)
+    old = OUT / "image-erase-completion.toml"
+    if erase:
+        kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+        made[old] = render_erase(*erase, kept.get("label"), kept.get("description"))
+    else:
+        old.unlink(missing_ok=True)
+        (ENGINE / "profiles" / "standby" / "IMG" / "image-erase-completion.yaml").unlink(missing_ok=True)
     for stale in OUT.glob("qwen-image-*.toml"):
         if stale not in made:
             stale.unlink()

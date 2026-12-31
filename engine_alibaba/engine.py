@@ -237,7 +237,7 @@ class Engine:
         path = IMAGE_TASK_PATH if spec.category == "IMG" else SUBMIT_PATH
         if spec.model.startswith(OLD_WAN_IMAGES):
             path = I2I_TASK_PATH if spec.model.startswith("wan2.5-i2i") else T2I_TASK_PATH
-        if spec.model in ("wanx-sketch-to-image-lite", "wanx2.1-imageedit") or spec.model.startswith("qwen-mt-image"):
+        if spec.model in ("wanx-sketch-to-image-lite", "wanx2.1-imageedit") or spec.model.startswith("qwen-mt-image") or spec.model == "image-erase-completion":
             path = I2I_TASK_PATH
         if spec.model == "wanx-poster-generation-v1":
             path = T2I_TASK_PATH
@@ -436,7 +436,7 @@ def _addresses(inputs: dict) -> list[tuple[dict, str]]:
     """Where the request input names a file."""
     found = [(entry, "url") for entry in inputs.get("media", [])]
     found += [(part, "image") for turn in inputs.get("messages", []) for part in turn["content"] if "image" in part]
-    found += [(inputs, key) for key in ("audio_url", "base_image_url", "mask_image_url", "image_url") if key in inputs]
+    found += [(inputs, key) for key in ("audio_url", "base_image_url", "mask_image_url", "image_url", "mask_url", "foreground_url") if key in inputs]
     return found
 
 

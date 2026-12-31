@@ -1,0 +1,46 @@
+id = "image-erase-completion"
+label = "Image Erase Completion"
+category = "IMG"
+platform = "alibaba"
+endpoint = "image-erase-completion"
+description = "Image Erase Completion: erases what a mask marks in a picture and fills the gap, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "image"
+prompt = "none"
+max_images = 3
+
+[params.fast_mode]
+label = "Fast mode"
+type = "boolean"
+default = false
+note = "About four times quicker, with less detail."
+
+[params.dilate_flag]
+label = "Dilate the mask"
+type = "boolean"
+default = true
+note = "On when a program made the erase mask, off when you painted it by hand."
+
+[params.add_watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Add a watermark."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "cn-beijing"
+options = [
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

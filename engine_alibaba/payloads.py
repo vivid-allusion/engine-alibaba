@@ -94,6 +94,8 @@ def build_input(
         return _imageedit_body(spec, parameters, prompt, item), warnings
     if spec.model.startswith("qwen-mt-image"):
         return _translate_body(spec, parameters, item), warnings
+    if spec.model == "image-erase-completion":
+        return _erase_body(spec, parameters, item), warnings
     if spec.model == "wanx-poster-generation-v1":
         return _poster_body(spec, parameters, prompt, item), warnings
     if spec.model.startswith("vidu/") and spec.model.endswith("_reference2image"):
@@ -233,6 +235,15 @@ def _translate_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> di
         ext["domainHint"] = parameters["domain_hint"]
     ext["config"] = {"imageSegment": parameters.get("image_segment", False)}
     return {"input": {"image_url": pictures[0], "source_lang": source, "target_lang": target, "ext": ext}}
+
+
+def _erase_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> dict:
+    pictures = item.reference_urls
+    if not 2 <= len(pictures) <= 3:
+        raise EngineError(f"{spec.model} takes 2 or 3 pictures: the picture, the erase mask and optionally a keep mask; "
+                          f"{item.path.name} has {len(pictures)}")
+    inputs = dict(zip(("image_url", "mask_url", "foreground_url"), pictures))
+    return {"input": inputs, "parameters": parameters}
 
 
 def _poster_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
