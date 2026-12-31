@@ -120,6 +120,8 @@ def build_input(
         return _vace_body(spec, parameters, prompt, item), warnings
     if spec.model in ("wan2.1-vace-plus-video-edit", "wanx2.1-vace-plus-video-edit"):
         return _vace_edit_body(spec, parameters, prompt, item), warnings
+    if spec.model in ("wan2.1-vace-plus-video-outpainting", "wanx2.1-vace-plus-video-outpainting"):
+        return _vace_outpaint_body(spec, parameters, prompt, item), warnings
     if spec.model.startswith("qwen-mt-image"):
         return _translate_body(spec, parameters, item), warnings
     if spec.model == "image-erase-completion":
@@ -297,6 +299,21 @@ def _vace_edit_body(spec: EndpointSpec, parameters: dict, prompt: str, item: Inp
     if parameters.get("control_condition") == "none":
         del parameters["control_condition"]
     return {"input": inputs, "parameters": parameters}
+
+
+def _vace_outpaint_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
+    clips = (item.references or {}).get("reference_video", [])
+    if len(clips) != 1:
+        raise EngineError(f"{spec.model} takes 1 reference_video; {item.path.name} has {len(clips)}")
+    scales = {k: float(parameters[k]) for k in ("top_scale", "bottom_scale", "left_scale", "right_scale") if k in parameters}
+    for key, value in scales.items():
+        low, high = spec.params[key]["min"], spec.params[key]["max"]
+        if not low <= value <= high:
+            raise EngineError(f"{spec.model} takes {key} from {low} to {high}; {item.path.name} has {value}")
+    if all(v == 1.0 for v in scales.values()) and len(scales) == 4:
+        raise EngineError(f"{spec.model} would widen nothing: all four scales are 1.0 in {item.path.name}")
+    parameters.update(scales)
+    return {"input": {"prompt": prompt, "function": "video_outpainting", "video_url": clips[0]}, "parameters": parameters}
 
 
 def _translate_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> dict:

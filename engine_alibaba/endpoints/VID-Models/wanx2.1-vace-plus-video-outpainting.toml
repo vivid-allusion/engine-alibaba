@@ -1,0 +1,82 @@
+id = "wanx2.1-vace-plus-video-outpainting"
+label = "Wanx 2.1 VACE Plus Outpainting"
+category = "VID"
+platform = "alibaba"
+endpoint = "wanx2.1-vace-plus-video-outpainting"
+description = "Wanx 2.1 VACE Plus Outpainting: a video's frame widened up, down, left and right and filled in by words, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "video"
+prompt = "required"
+slots = ["reference_video"]
+required_slots = ["reference_video"]
+api_model = "wanx2.1-vace-plus"
+max_prompt = 800
+
+[params.top_scale]
+label = "Top scale"
+type = "number"
+default = 1.0
+min = 1.0
+max = 2.0
+note = "How far the frame is widened topward; 1.0 widens nothing."
+
+[params.bottom_scale]
+label = "Bottom scale"
+type = "number"
+default = 1.0
+min = 1.0
+max = 2.0
+note = "How far the frame is widened bottomward; 1.0 widens nothing."
+
+[params.left_scale]
+label = "Left scale"
+type = "number"
+default = 1.0
+min = 1.0
+max = 2.0
+note = "How far the frame is widened leftward; 1.0 widens nothing."
+
+[params.right_scale]
+label = "Right scale"
+type = "number"
+default = 1.0
+min = 1.0
+max = 2.0
+note = "How far the frame is widened rightward; 1.0 widens nothing."
+
+[params.prompt_extend]
+label = "Prompt extend"
+type = "boolean"
+default = true
+note = "Let Alibaba rewrite the words before filming."
+
+[params.watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Add a watermark."
+
+[params.seed]
+label = "Seed"
+type = "integer"
+min = 0
+max = 2147483647
+note = "Random when empty."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "cn-beijing"
+options = [
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

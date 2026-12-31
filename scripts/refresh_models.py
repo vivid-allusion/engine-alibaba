@@ -295,7 +295,11 @@ def read_vace(docs):
             find(r"- `(\d+\*\d+)` \(Default\)", edit, "the local editing default size").group(1), edit_sizes,
             re.findall(r"- `(\w+)`", modes), find(r"- `(\w+)` \(Default\)", modes, "the default expand mode").group(1),
             find(r"The default value is ([\d.]+), which is recommended", edit, "the default expand ratio").group(1))
-    return {model: (regions_of(docs, model, slug), most, longest, default, sizes, edit) for model, slug in pages}
+    outpaint = find(r'(?s)<Tab title="Video outpainting">(.*?)</Tab>', reference, "the video outpainting").group(1)
+    find(r"The value for video outpainting is `video_outpainting`", outpaint, "the function video_outpainting")
+    outpaint = (find(r"maximum length is (\d+) characters", outpaint, "how long a video outpainting prompt may be").group(1),
+                *find(r"(?s)top\\_scale</strong>.*?range \\\[([\d.]+), ([\d.]+)\]", outpaint, "the video outpainting scale range").groups())
+    return {model: (regions_of(docs, model, slug), most, longest, default, sizes, edit, outpaint) for model, slug in pages}
 
 
 def read_translate(docs):
@@ -743,6 +747,20 @@ def render_vace_edit(model, regions, longest, default, sizes, modes, mode, ratio
     return "\n".join(parts + address_params(regions))
 
 
+def render_vace_outpaint(model, regions, longest, low, high, label, description):
+    label = label or f"{model.split('2.1')[0].capitalize()} 2.1 VACE Plus Outpainting"
+    description = description or f"{label}: a video's frame widened up, down, left and right and filled in by words, through Alibaba Cloud Model Studio."
+    head = (header(model, label, description, f"{model}-video-outpainting").replace(f'id = "{model}"', f'id = "{model}-video-outpainting"')
+            .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"'))
+    parts = [head + 'slots = ["reference_video"]\nrequired_slots = ["reference_video"]\n'
+             f'api_model = {q(model)}\nmax_prompt = {longest}\n']
+    parts += [f'[params.{side}_scale]\nlabel = "{side.capitalize()} scale"\ntype = "number"\ndefault = {low}\nmin = {low}\nmax = {high}\n'
+              f'note = "How far the frame is widened {side}ward; {low} widens nothing."\n' for side in ("top", "bottom", "left", "right")]
+    parts += [boolean("prompt_extend", "Prompt extend", "true", "Let Alibaba rewrite the words before filming."),
+              boolean("watermark", "Watermark", "false", "Add a watermark."), SEED]
+    return "\n".join(parts + address_params(regions))
+
+
 def render_translate(model, regions, source, target, label, description):
     label = label or ("Qwen-MT Image 2.0" if model.endswith("2.0") else "Qwen-MT Image")
     description = description or f"{label}: translates the words in one picture into another language, through Alibaba Cloud Model Studio."
@@ -1035,6 +1053,12 @@ def main():
         if model in vace:
             kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
             made[old] = render_vace_edit(model, vace[model][0], *vace[model][5], kept.get("label"), kept.get("description"))
+        else:
+            old.unlink(missing_ok=True)
+        old = old.with_name(f"{model}-video-outpainting.toml")
+        if model in vace:
+            kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+            made[old] = render_vace_outpaint(model, vace[model][0], *vace[model][6], kept.get("label"), kept.get("description"))
         else:
             old.unlink(missing_ok=True)
     for model, regions in wan.items():
