@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video, Wan 2.6 reference-to-video, Wan 2.5 text-to-video, Wan 2.5 image-to-video, Wan 2.2 speech-to-video, Wan 2.2 Animate Move and Mix and Wan 3.0 video TOMLs from Alibaba's lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video, Wan 2.6 reference-to-video, Wan 2.5 text-to-video, Wan 2.5 image-to-video, Wan 2.2 speech-to-video, Wan 2.2 Animate Move and Mix, Wan 3.0 video and CosyVoice v3.5 and v3 speech TOMLs from Alibaba's lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -93,6 +93,7 @@ WAN21 = {  # model: label of a new file
 } | {"wan2.2-t2v-plus": "Wan 2.2 Text to Video Plus", "wan2.2-kf2v-flash": "Wan 2.2 Keyframe to Video Flash"}
 WAN22_I2V = {"wan2.2-i2v-flash": "Wan 2.2 Image to Video Flash", "wan2.2-i2v-plus": "Wan 2.2 Image to Video Plus"}
 WAN25_T2V = {"wan2.5-t2v-preview": "Wan 2.5 Text to Video Preview"}
+COSYVOICE = ("cosyvoice-v3.5-plus", "cosyvoice-v3.5-flash", "cosyvoice-v3-plus", "cosyvoice-v3-flash")
 ANIMATE = {"wan2.2-animate-move": "Wan 2.2 Animate Move", "wan2.2-animate-mix": "Wan 2.2 Animate Mix"}
 WAN26_RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4"]
 LONG_LABELS = {"webpage": "Web page", "ecommerce": "Shop page", "short": "Short", "medium": "Medium", "long": "Long"}
@@ -487,6 +488,29 @@ def read_wan26(docs):
     return wan26
 
 
+def read_cosyvoice(docs):
+    models = re.findall(r"\[(cosyvoice-v3[\w.\-]*)\]\(", fetch(docs, "model-list-speech-synthesis"))
+    if not models:
+        return {}
+    guide = fetch(docs, "non-realtime-tts-user-guide")
+    guide = guide[guide.index("## Supported models"):]
+    tabs = re.findall(r'<Tab title="([^"]+)">(.*?)</Tab>', guide, re.S)
+    api = fetch(docs, "cosyvoice-tts-http-api")
+    aigc = re.findall(r"cosyvoice-[\w.\-]*\w", find(r"(?s)enable\\_aigc\\_tag.*?Supported only by ([^\n]*)\.\n", api, "who takes the AIGC tag").group(1))
+    ranges = {key: find(rf"(?s)<code>{key.replace('_', chr(92) * 2 + '_')}</code>.*?Range: \\\[([\d.]+), ([\d.]+)\]", api,
+                        f"the range of {key}").groups() for key in ("bit_rate", "volume", "rate", "pitch", "seed")}
+    voices = fetch(docs, "cosyvoice-voice-list")
+    found = {}
+    for model in models:
+        regions = {TITLES[t] for t, body in tabs if re.search(rf"\*\*CosyVoice\*\*:.*{re.escape(model)}(,|$)", body, re.M)}
+        if not regions:
+            sys.exit(f"{model}: the user guide offers it in no region")
+        section = re.search(rf"(?s)\n## {re.escape(model)} .*?(?=\n## |\Z)", voices)
+        voice = section and re.search(r"voice parameter</strong>: <code>(\w+)</code>", section.group(0))
+        found[model] = regions, voice and voice.group(1), model in aigc, ranges
+    return found
+
+
 def unsaved(read, docs):
     try:
         return read(docs)
@@ -511,7 +535,7 @@ def read_all(docs):
         "agent": find(r"Qwen-Image ([\d.]+) defaults to `agent`", ref, "who defaults to agent").group(1),
     }
     models = {model: regions_of(docs, model, slug) for model, slug in pages}
-    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs), unsaved(read_pixverse, docs), {m: unsaved(lambda d: read_pixverse_zh(d, m), docs) for m in PIXVERSE_ZH}, unsaved(read_vidu_i2v, docs), unsaved(read_wan3, docs), unsaved(read_lipsync, docs), unsaved(read_motioncontrol, docs), unsaved(read_upscale, docs), unsaved(read_wan21, docs), unsaved(read_wan26, docs), unsaved(lambda d: read_wan21(d, WAN22_I2V), docs), unsaved(lambda d: read_wan21(d, WAN25_T2V), docs), unsaved(read_wan25_i2v, docs), unsaved(read_wan22_s2v, docs), unsaved(read_animate, docs)
+    return models, rules, *read_wan(docs, listing), *read_old(docs, listing), read_zimage(docs, listing), read_kling(docs), read_vidu(docs, listing), read_sketch(docs), read_poster(docs), read_imageedit(docs), read_translate(docs), read_erase(docs), unsaved(read_pixverse, docs), {m: unsaved(lambda d: read_pixverse_zh(d, m), docs) for m in PIXVERSE_ZH}, unsaved(read_vidu_i2v, docs), unsaved(read_wan3, docs), unsaved(read_lipsync, docs), unsaved(read_motioncontrol, docs), unsaved(read_upscale, docs), unsaved(read_wan21, docs), unsaved(read_wan26, docs), unsaved(lambda d: read_wan21(d, WAN22_I2V), docs), unsaved(lambda d: read_wan21(d, WAN25_T2V), docs), unsaved(read_wan25_i2v, docs), unsaved(read_wan22_s2v, docs), unsaved(read_animate, docs), unsaved(read_cosyvoice, docs)
 
 
 def q(s):
@@ -1004,6 +1028,38 @@ def render_wan26(model, regions, res, least, most, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def render_cosyvoice(model, regions, voice, aigc, ranges, label, description):
+    label = label or "CosyVoice " + " ".join(w if w.startswith("v") else w.capitalize() for w in model.removeprefix("cosyvoice-").split("-"))
+    description = description or f"{label}: speech from words, through Alibaba Cloud Model Studio."
+    head = header(model, label, description).replace('"IMG"', '"AUD"').replace('"image"', '"audio"')
+    if voice:
+        voice = f'default = {q(voice)}\nnote = "A voice ID from the model\'s voice list."\n'
+    else:
+        voice = 'note = "A voice ID made by voice cloning or voice design for this model; it has no system voices."\n'
+    number = lambda key, name, kind, note="": (f'[params.{key}]\nlabel = "{name}"\ntype = "{kind}"\n'
+                                              f'min = {ranges[key][0]}\nmax = {ranges[key][1]}\n{note}')
+    rates = ("8000", "12000", "16000", "22050", "24000", "44100", "48000")
+    parts = [head,
+             f'[params.voice]\nlabel = "Voice"\ntype = "text"\n{voice}',
+             '[params.format]\nlabel = "Format"\ntype = "select"\ndefault = "mp3"\noptions = [\n  { value = "mp3", label = "MP3" },\n'
+             '  { value = "pcm", label = "PCM" },\n  { value = "wav", label = "WAV" },\n  { value = "opus", label = "OPUS" },\n]\n',
+             '[params.sample_rate]\nlabel = "Sample rate"\ntype = "select"\ndefault = "22050"\noptions = [\n'
+             + "".join(f'  {{ value = "{r}", label = "{r} Hz" }},\n' for r in rates)
+             + ']\nnote = "With opus: 8000, 12000, 16000, 24000 or 48000 only."\n',
+             number("bit_rate", "Bit rate", "integer", 'note = "kbps; opus only."\n'),
+             number("volume", "Volume", "integer"), number("rate", "Rate", "number"), number("pitch", "Pitch", "number"),
+             boolean("enable_ssml", "SSML", "false", "Read the words as SSML."),
+             number("seed", "Seed", "integer"),
+             '[params.language_hints]\nlabel = "Language"\ntype = "text"\nlist = true\nnote = "One language code, such as en or zh."\n',
+             '[params.instruction]\nlabel = "Instruction"\ntype = "text"\nnote = "Dialect, emotion or role, for voices that support it."\n',
+             boolean("enable_markdown_filter", "Markdown filter", "false", "Turn Markdown into text fit to read aloud.")]
+    if aigc:
+        parts += [boolean("enable_aigc_tag", "AIGC tag", "false", "Embed an invisible AI-generated identifier in WAV, MP3 or Opus."),
+                  '[params.aigc_propagator]\nlabel = "AIGC propagator"\ntype = "text"\nnote = "Only with the AIGC tag."\n',
+                  '[params.aigc_propagate_id]\nlabel = "AIGC propagate ID"\ntype = "text"\nnote = "Only with the AIGC tag."\n']
+    return "\n".join(parts + address_params(regions))
+
+
 def render(model, regions, rules, label, description):
     ver = model.removeprefix("qwen-image-").split("-")[0]
     new = ver in rules["new"]
@@ -1035,7 +1091,7 @@ def render(model, regions, rules, label, description):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--docs", help="folder of saved pages (name + .md); no network")
-    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse, pixverse_zh, vidu_i2v, wan3, lipsync, motioncontrol, upscale, wan21, wan26, wan22_i2v, wan25_t2v, wan25_i2v, wan22_s2v, animate = read_all(ap.parse_args().docs)
+    models, rules, wan, most, old_wan, old_most, zimage, kling, vidu, sketch, poster, imageedit, translate, erase, pixverse, pixverse_zh, vidu_i2v, wan3, lipsync, motioncontrol, upscale, wan21, wan26, wan22_i2v, wan25_t2v, wan25_i2v, wan22_s2v, animate, cosyvoice = read_all(ap.parse_args().docs)
     made = {}
     for model, regions in models.items():
         old = OUT / f"{model}.toml"
@@ -1183,6 +1239,13 @@ def main():
         if model in animate:
             kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
             made[old] = render_animate(model, *animate[model], kept.get("label"), kept.get("description"))
+        else:
+            old.unlink(missing_ok=True)
+    for model in COSYVOICE if cosyvoice is not None else ():
+        old = ENGINE / "endpoints" / "AUD-Models" / f"{model}.toml"
+        if model in cosyvoice:
+            kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+            made[old] = render_cosyvoice(model, *cosyvoice[model], kept.get("label"), kept.get("description"))
         else:
             old.unlink(missing_ok=True)
     for labels, read in ((WAN21, wan21), (WAN22_I2V, wan22_i2v), (WAN25_T2V, wan25_t2v)):
