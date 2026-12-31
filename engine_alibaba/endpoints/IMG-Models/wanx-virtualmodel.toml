@@ -1,0 +1,65 @@
+id = "wanx-virtualmodel"
+label = "Wan Virtual Model"
+category = "IMG"
+platform = "alibaba"
+endpoint = "wanx-virtualmodel"
+description = "Wan Virtual Model: a product photo shown on a generated model in a new scene. The first picture is the photo, the second its mask (white is the product kept), an optional third a background to follow. Through Alibaba Cloud Model Studio. Alibaba offers it as a free trial only."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "image"
+prompt = "required"
+max_images = 3
+max_prompt = 99
+
+[params.face_prompt]
+label = "Face"
+type = "text"
+default = "good face, beautiful face, best quality."
+note = "What the model's face looks like, under 100 characters."
+
+[params.short_side_size]
+label = "Short side"
+type = "select"
+default = "512"
+options = [
+  { value = "512", label = "512" },
+  { value = "1024", label = "1024" },
+]
+
+[params.n]
+label = "Pictures"
+type = "integer"
+default = 1
+min = 1
+max = 4
+
+[params.predefined_face_id]
+label = "Preset face"
+type = "select"
+default = ""
+options = [
+  { value = "", label = "None" },
+  { value = "girl1", label = "girl1" },
+  { value = "girl2", label = "girl2" },
+  { value = "girl3", label = "girl3" },
+  { value = "boy1", label = "boy1" },
+  { value = "boy2", label = "boy2" },
+  { value = "boy3", label = "boy3" },
+]
+
+[params.region]
+label = "Region"
+type = "select"
+default = "cn-beijing"
+options = [
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

@@ -120,6 +120,8 @@ def build_input(
         return _imageedit_body(spec, parameters, prompt, item), warnings
     if spec.model == "wanx-x-painting":
         return _painting_body(spec, parameters, prompt, item), warnings
+    if spec.model in ("wanx-virtualmodel", "virtualmodel-v2"):
+        return _virtualmodel_body(spec, parameters, prompt, item), warnings
     if spec.model in ("wan2.1-vace-plus", "wanx2.1-vace-plus"):
         return _vace_body(spec, parameters, prompt, item), warnings
     if spec.model in ("wan2.1-vace-plus-video-edit", "wanx2.1-vace-plus-video-edit"):
@@ -402,6 +404,26 @@ def _repaint_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> dict
         raise EngineError(f"{spec.model} style {style} takes {needs}; {item.path.name} has {len(pictures)}")
     inputs = {"style_index": style, **dict(zip(("image_url", "style_ref_url"), pictures))}
     return {"input": inputs, "parameters": {}}
+
+
+def _virtualmodel_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
+    pictures = item.reference_urls
+    if not 2 <= len(pictures) <= 3:
+        raise EngineError(f"{spec.model} takes 2 or 3 pictures: the photo, its mask and optionally a background; "
+                          f"{item.path.name} has {len(pictures)}")
+    face = parameters.pop("face_prompt", "")
+    if not face or len(face) > spec.max_prompt:
+        raise EngineError(f"{spec.model} needs a face_prompt of at most {spec.max_prompt} characters; it has {len(face)}")
+    inputs = {"prompt": prompt, "face_prompt": face,
+              **dict(zip(("base_image_url", "mask_image_url", "background_image_url"), pictures))}
+    for key in ("predefined_face_id", "bgstyle_scale", "realPerson", "style", "seed", "aspect_ratio"):
+        if key in parameters:
+            inputs[key] = parameters.pop(key)
+    if inputs.get("style") == "none":
+        inputs["style"] = ""
+    if inputs.get("aspect_ratio") == "unchanged":
+        del inputs["aspect_ratio"]
+    return {"input": inputs, "parameters": parameters}
 
 
 def _poster_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:

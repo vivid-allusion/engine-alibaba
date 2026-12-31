@@ -44,6 +44,7 @@ UPLOAD_PATH = "api/v1/uploads"
 IMAGE_TASK_PATH = "api/v1/services/aigc/image-generation/generation"
 T2I_TASK_PATH = "api/v1/services/aigc/text2image/image-synthesis"
 I2I_TASK_PATH = "api/v1/services/aigc/image2image/image-synthesis"
+VIRTUALMODEL_PATH = "api/v1/services/aigc/virtualmodel/generation"
 SPEECH_PATH = "api/v1/services/audio/tts/SpeechSynthesizer"
 IMAGE_PATH = "api/v1/services/aigc/multimodal-generation/generation"
 
@@ -260,6 +261,8 @@ class Engine:
             path = I2I_TASK_PATH
         if spec.model == "wanx-poster-generation-v1":
             path = T2I_TASK_PATH
+        if spec.model in ("wanx-virtualmodel", "virtualmodel-v2"):
+            path = VIRTUALMODEL_PATH
         if spec.model.startswith(("wan2.1-kf2v", "wanx2.1-kf2v", "wan2.2-kf2v", "wan2.2-s2v", "wan2.2-animate-", "videoretalk")):
             path = KF2V_PATH
         job = tasks.submit(self._make_request(prefix, retries=0), path, {"model": spec.api_model or spec.model, **payload},
@@ -457,7 +460,7 @@ def _addresses(inputs: dict) -> list[tuple[dict | list, str | int]]:
     """Where the request input names a file."""
     found = [(entry, "url") for entry in inputs.get("media", []) if "url" in entry]
     found += [(part, "image") for turn in inputs.get("messages", []) for part in turn["content"] if "image" in part]
-    found += [(inputs, key) for key in ("audio_url", "base_image_url", "mask_image_url", "image_url", "mask_url", "foreground_url", "style_ref_url",
+    found += [(inputs, key) for key in ("audio_url", "base_image_url", "mask_image_url", "background_image_url", "image_url", "mask_url", "foreground_url", "style_ref_url",
                                   "img_url", "first_frame_url", "last_frame_url", "first_clip_url", "last_clip_url", "video_url", "mask_video_url") if key in inputs]
     pictures = inputs.get("ref_images_url", [])
     found += [(pictures, i) for i in range(len(pictures))]

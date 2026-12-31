@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, portrait-style-repaint, inpainting, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Vidu reference-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video, Wan 2.6 reference-to-video, Wan 2.5 text-to-video, Wan 2.5 image-to-video, Wan 2.2 speech-to-video, Wan 2.2 Animate Move and Mix, VideoRetalk, Wan 3.0 video and CosyVoice v3.5 and v3 speech TOMLs from Alibaba's lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, portrait-style-repaint, inpainting, virtual-model, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, PixVerse video upscale, Vidu image-to-video, Vidu reference-to-video, Wan 2.1 and 2.2 video, Wan 2.6 text-to-video, Wan 2.6 reference-to-video, Wan 2.5 text-to-video, Wan 2.5 image-to-video, Wan 2.2 speech-to-video, Wan 2.2 Animate Move and Mix, VideoRetalk, Wan 3.0 video and CosyVoice v3.5 and v3 speech TOMLs from Alibaba's lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -110,6 +110,7 @@ WAN25_T2V = {"wan2.5-t2v-preview": "Wan 2.5 Text to Video Preview"}
 COSYVOICE = ("cosyvoice-v3.5-plus", "cosyvoice-v3.5-flash", "cosyvoice-v3-plus", "cosyvoice-v3-flash")
 ANIMATE = {"wan2.2-animate-move": "Wan 2.2 Animate Move", "wan2.2-animate-mix": "Wan 2.2 Animate Mix"}
 WAN26_RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4"]
+VIRTUALMODEL = {"wanx-virtualmodel": "Wan Virtual Model", "virtualmodel-v2": "Virtual Model V2"}  # model: label of a new file
 REPAINT_LABELS = {  # style_index: the reference's Chinese name in English
     -1: "My own style picture", 0: "Retro comic", 1: "3D fairy tale", 2: "Anime", 3: "Fresh and light", 4: "Future tech",
     5: "Classical Chinese painting", 6: "Battle-hardened general", 7: "Colorful cartoon", 8: "Elegant Chinese style",
@@ -675,6 +676,28 @@ def read_painting(docs):
         sys.exit("The reference no longer lists the inpainting styles; nothing changed")
     most = find(r"长度不超过(\d+)个字符", ref, "how long an inpainting prompt may be").group(1)
     return regions_of(docs, "wanx-x-painting", "wanx-x-painting", zh=True), styles, most
+
+
+def read_virtualmodel(docs):
+    listing = fetch(docs, "model-list-image-generation", zh=True)
+    models = [m for m in VIRTUALMODEL if re.search(rf"\[{m}\]\(", listing)]
+    if not models:
+        return {}
+    ref = fetch(docs, "virtual-model-api-details", zh=True)
+    section = find(r"(?s)predefined\\_face\\_id</strong>(.*?)<strong>face\\_image", ref, "what predefined_face_id is").group(1)
+    faces = re.findall(r"(?m)^ *- (\w+)$", section)
+    if not faces:
+        sys.exit("The reference no longer lists the preset faces; nothing changed")
+    bg = find(r"(?s)bgstyle\\_scale</strong>.*?默认([\d.]+)。", ref, "the default bgstyle_scale").group(1)
+    ratios = re.findall(r"- (\d+:\d+)", find(r"(?s)aspect\\_ratio</strong>(.*?)</Accordion>", ref, "the aspect ratios").group(1))
+    if not ratios:
+        sys.exit("The reference no longer lists the aspect ratios; nothing changed")
+    found = {}
+    for model in models:
+        version = "V2" if model.endswith("v2") else "V1"
+        sizes = find(rf"{version}版本可选值：(\d+)和(\d+)", ref, f"{model}'s short sides").groups()
+        found[model] = regions_of(docs, model, model, zh=True), sizes, faces, bg, ratios
+    return found
 
 
 def unsaved(read, docs):
@@ -1386,6 +1409,28 @@ def render_painting(regions, styles, most, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def render_virtualmodel(model, regions, sizes, faces, bg, ratios, label, description):
+    label = label or VIRTUALMODEL[model]
+    description = description or (f"{label}: a product photo shown on a generated model in a new scene. The first picture is the photo, "
+                                  "the second its mask (white is the product kept), an optional third a background to follow. "
+                                  "Through Alibaba Cloud Model Studio. Alibaba offers it as a free trial only.")
+    parts = [header(model, label, description) + "max_images = 3\nmax_prompt = 99\n",
+             '[params.face_prompt]\nlabel = "Face"\ntype = "text"\ndefault = "good face, beautiful face, best quality."\n'
+             'note = "What the model\'s face looks like, under 100 characters."\n',
+             select("short_side_size", "Short side", sizes[0], [(v, v) for v in sizes]),
+             '[params.n]\nlabel = "Pictures"\ntype = "integer"\ndefault = 1\nmin = 1\nmax = 4\n']
+    if model == "wanx-virtualmodel":
+        parts.append(select("predefined_face_id", "Preset face", "", [("", "None"), *((f, f) for f in faces)]))
+    else:
+        parts += [f'[params.bgstyle_scale]\nlabel = "Background weight"\ntype = "number"\ndefault = {bg}\nmin = 0.0\nmax = 1.0\n'
+                  'note = "How closely to follow the background picture."\n',
+                  boolean("realPerson", "Real person", "true", "Off when the photo shows a mannequin."),
+                  select("style", "Style", "portrait", [("portrait", "Portrait"), ("none", "None")], "Portrait adds depth of field."),
+                  '[params.seed]\nlabel = "Seed"\ntype = "integer"\nmin = 0\nmax = 4294967290\nnote = "Random when empty."\n',
+                  select("aspect_ratio", "Aspect ratio", "unchanged", [("unchanged", "Unchanged"), *((r, r) for r in ratios)])]
+    return "\n".join(parts + address_params(regions))
+
+
 def render_style(regions, styles, label, description):
     label = label or "Video Style Transform"
     description = description or f"{label}: one clip redrawn in a preset style, through Alibaba Cloud Model Studio."
@@ -1440,6 +1485,7 @@ def main():
     wan27_edit = unsaved(read_wan27_edit, ap.parse_args().docs)
     made.update(render_wan27_video(unsaved(read_wan27_video, ap.parse_args().docs)))
     painting = unsaved(read_painting, ap.parse_args().docs)
+    virtualmodel = unsaved(read_virtualmodel, ap.parse_args().docs)
     repaint = unsaved(read_repaint, ap.parse_args().docs)
     old = OUT / "wanx-style-repaint-v1.toml"
     if repaint:
@@ -1677,6 +1723,13 @@ def main():
         made[old] = render_painting(*painting, kept.get("label"), kept.get("description"))
     elif painting is not None:
         old.unlink(missing_ok=True)
+    for model in VIRTUALMODEL if virtualmodel is not None else ():
+        old = OUT / f"{model}.toml"
+        if model in virtualmodel:
+            kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+            made[old] = render_virtualmodel(model, *virtualmodel[model], kept.get("label"), kept.get("description"))
+        else:
+            old.unlink(missing_ok=True)
     for stale in OUT.glob("qwen-image-*.toml"):
         if stale not in made:
             stale.unlink()
