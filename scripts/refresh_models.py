@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 reference-to-video, PixVerse lip sync, Vidu image-to-video and Wan 3.0 video TOMLs from Alibaba's lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v5.6 and C1 first-and-last-frame video, PixVerse v7 and v5.6 image-to-video, PixVerse v7 and v6 Omni reference-to-video, PixVerse lip sync, Vidu image-to-video and Wan 3.0 video TOMLs from Alibaba's lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -76,6 +76,7 @@ PIXVERSE_ZH = {  # text-, image-, keyframe- or reference-to-video model on the C
     "pixverse-c1-it2v": ("PixVerse C1", 1, 5000, ("360P", "540P", "720P", "1080P")),
     "pixverse-v7-r2v": ("PixVerse v7", 3, 20000, ("480P", "720P", "1080P", "2K")),
     "pixverse-c1-r2v": ("PixVerse C1", 1, 5000, ("360P", "540P", "720P", "1080P")),
+    "pixverse-v6-r2v-omni": ("PixVerse v6 Omni", 1, 5000, ("360P", "540P", "720P", "1080P")),
     "pixverse-v6-max-t2v": ("PixVerse v6 Max", 1, 5000, ("360P", "540P", "720P", "1080P")),
     "pixverse-v5.6-t2v": ("PixVerse v5.6", None, 2048, ("360P", "540P", "720P", "1080P")),
     "pixverse-v5.6-it2v": ("PixVerse v5.6", None, 2048, ("360P", "540P", "720P", "1080P")),
@@ -312,13 +313,13 @@ def read_pixverse(docs):
 def read_pixverse_zh(docs, model):
     if not re.search(rf"\[pixverse/{model}\]\(", fetch(docs, "model-list-video-generation", zh=True)):
         return ()
-    ref = fetch(docs, PIXVERSE[model.rsplit("-", 1)[1]][0], zh=True)
+    ref = fetch(docs, PIXVERSE[model.removesuffix("-omni").rsplit("-", 1)[1]][0], zh=True)
     low = PIXVERSE_ZH[model][1]
     if low is None:  # 1080P takes fewer, which payloads.py refuses
         top = find(rf"pixverse/{model}：\s*- 当 (?:size|resolution) 为 360P / 540P / 720P 对应的所有分辨率时：取值为([\d、]+)。\s*- 当(?:size|resolution)为1080P对应的所有分辨率时：取值为5、8。",
                    ref, f"{model}'s durations").group(1).split("、")
     else:
-        top = int(find(rf"pixverse/{model}：取值范围为\\\[{low}, (\d+)]", ref, f"{model}'s duration").group(1))
+        top = int(find(rf"pixverse/{model}：(?:\s*- 有视频参考时：[^\n]*\s*- 仅图片参考时：)?取值范围为\\\[{low}, (\d+)]", ref, f"{model}'s duration").group(1))
     return regions_of(docs, model, model.replace(".", "-"), zh=True), top
 
 
@@ -614,7 +615,7 @@ def render_pixverse(kind, regions, top, label, description):
 def render_pixverse_zh(model, regions, top, label, description):
     name, low, longest, tiers = PIXVERSE_ZH[model]
     ratios = ["16:9", "4:3", "1:1", "3:4", "9:16", "3:2", "2:3", "21:9"]
-    kind = model.rsplit("-", 1)[1]
+    kind = model.removesuffix("-omni").rsplit("-", 1)[1]
     lines = PIXVERSE[kind][1]
     if model == "pixverse-v7-r2v":
         ratios = ["auto", *ratios]
@@ -626,9 +627,14 @@ def render_pixverse_zh(model, regions, top, label, description):
         duration = select("duration", "Duration", "5", [(v, v) for v in top], "Seconds.")
     else:
         duration = f'[params.duration]\nlabel = "Duration"\ntype = "integer"\ndefault = 5\nmin = {low}\nmax = {top}\nnote = "Seconds."\n'
+    if model == "pixverse-v6-r2v-omni":
+        ratios = ["auto", *ratios]
+        slots = '["reference_image", "reference_video"]'
+        lines = f"slots = {slots}\nmedia_lists = {slots}\n"
     what, source = {"t2v": ("Text to Video", "words"), "it2v": ("Image to Video", "one picture"),
                     "kf2v": ("Keyframe to Video", "a first and a last frame"),
-                    "r2v": ("Reference to Video", "reference pictures, videos and sounds" if model == "pixverse-v7-r2v" else "reference pictures")}[kind]
+                    "r2v": ("Reference to Video", {"pixverse-v7-r2v": "reference pictures, videos and sounds",
+                                                    "pixverse-v6-r2v-omni": "reference pictures and videos"}.get(model, "reference pictures"))}[kind]
     parts = [header(model, label or f"{name} {what}",
                     description or f"{name} video from {source} through Alibaba Cloud Model Studio (Beijing only).", f"pixverse/{model}")
              .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')

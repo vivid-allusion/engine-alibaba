@@ -73,9 +73,11 @@ def build_input(
         parameters["size"] = _PIXVERSE_SIZES[tier][_PIXVERSE_RATIOS.index(ratio)]
     elif spec.model in ("pixverse/pixverse-v7-t2v", "pixverse/pixverse-v6-max-t2v"):
         parameters["aspect_ratio"] = parameters.pop("ratio", "16:9")
-    elif spec.model == "pixverse/pixverse-v7-r2v":
+    elif spec.model in ("pixverse/pixverse-v7-r2v", "pixverse/pixverse-v6-r2v-omni"):
         parameters["aspect_ratio"] = parameters.pop("ratio", "16:9")
         parameters["duration"] = _to_int(parameters.get("duration", 5))
+        if spec.model == "pixverse/pixverse-v6-r2v-omni" and (item.references or {}).get("reference_video"):
+            parameters["duration"] = 0  # Alibaba takes only 0 here: the video lasts as long as the longest clip
     elif spec.model in ("pixverse/pixverse-v5.6-t2v", "pixverse/pixverse-v5.6-it2v", "pixverse/pixverse-v5.6-kf2v"):
         tier = parameters.get("resolution", "720P")
         if spec.model == "pixverse/pixverse-v5.6-t2v":
@@ -351,13 +353,15 @@ _PIXVERSE_V56_SIZES = {
 
 def _pixverse_media(model: str, item: InputFile) -> list[dict]:
     kind = model.rsplit("-", 1)[1]
-    if model == "pixverse/pixverse-v7-r2v":
+    if model in ("pixverse/pixverse-v7-r2v", "pixverse/pixverse-v6-r2v-omni"):
+        omni = kind == "omni"
+        slots = ("reference_video", "reference_image") if omni else ("reference_image", "reference_video", "reference_audio")
         references = item.references or {}
         media = [{"type": slot.removeprefix("reference_") + "_url", "url": url}
-                 for slot in ("reference_image", "reference_video", "reference_audio") for url in references.get(slot, [])]
+                 for slot in slots for url in references.get(slot, [])]
         if not media:
             raise EngineError(f"{model} needs at least one reference; {item.path.name} has none")
-        for slot, most in (("reference_image", 30), ("reference_video", 5)):
+        for slot, most in (("reference_image", 10 if omni else 30), ("reference_video", 2 if omni else 5)):
             if len(references.get(slot, [])) > most:
                 raise EngineError(f"{model} takes at most {most} {slot}; {item.path.name} has {len(references[slot])}")
         return media
