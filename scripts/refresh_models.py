@@ -277,6 +277,18 @@ def read_imageedit(docs):
     return regions_of(docs, "wanx2.1-imageedit", "wanx2-1-imageedit"), functions
 
 
+def read_vace(docs):
+    pages = re.findall(r"\[(wanx?2\.1-vace-plus)\]\(/help/en/model-studio/([\w\-]+)\)", fetch(docs, "model-list-video-generation"))
+    if not pages:
+        return {}
+    tab = find(r'(?s)<Tab title="Multi-image reference">(.*?)</Tab>', fetch(docs, "wanx-vace-api-reference"), "the multi-image reference").group(1)
+    most = find(r"You can provide <strong>1 to (\d+)</strong> reference images", tab, "how many pictures the multi-image reference takes").group(1)
+    longest = find(r"maximum length is (\d+) characters", tab, "how long a multi-image reference prompt may be").group(1)
+    default = find(r"- `(\d+\*\d+)` \(Default\)", tab, "the multi-image reference's default size").group(1)
+    sizes = re.findall(r"- `(\d+)\*(\d+)`[^\n]*?aspect ratio is (\d+:\d+)", tab)
+    return {model: (regions_of(docs, model, slug), most, longest, default, sizes) for model, slug in pages}
+
+
 def read_translate(docs):
     listing = fetch(docs, "model-list-image-generation")
     ref = fetch(docs, "qwen-mt-image-api")
@@ -684,6 +696,19 @@ def render_imageedit(regions, functions, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def render_vace(model, regions, most, longest, default, sizes, label, description):
+    label = label or f"{model.split('2.1')[0].capitalize()} 2.1 VACE Plus"
+    description = description or f"{label}: video from words and 1 to {most} reference pictures, through Alibaba Cloud Model Studio."
+    parts = [header(model, label, description)
+             .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')
+             + f'image_url_param = "image_urls"\nmedia_lists = ["image_urls"]\nmax_images = {most}\nmax_prompt = {longest}\n',
+             size_param(default, [(f"{w}*{h}", f"{w}×{h} ({ratio})") for w, h, ratio in sizes], "Output size."),
+             boolean("last_picture_background", "Last picture is the background", "false", "Off: every picture is a subject."),
+             boolean("prompt_extend", "Prompt extend", "true", "Let Alibaba rewrite the words before filming."),
+             boolean("watermark", "Watermark", "false", "Add a watermark."), SEED]
+    return "\n".join(parts + address_params(regions))
+
+
 def render_translate(model, regions, source, target, label, description):
     label = label or ("Qwen-MT Image 2.0" if model.endswith("2.0") else "Qwen-MT Image")
     description = description or f"{label}: translates the words in one picture into another language, through Alibaba Cloud Model Studio."
@@ -962,6 +987,14 @@ def main():
         old = OUT / f"{model}.toml"
         kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
         made[old] = render(model, regions, rules, kept.get("label"), kept.get("description"))
+    vace = unsaved(read_vace, ap.parse_args().docs)
+    for model in ("wan2.1-vace-plus", "wanx2.1-vace-plus") if vace is not None else ():
+        old = ENGINE / "endpoints" / "VID-Models" / f"{model}.toml"
+        if model in vace:
+            kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+            made[old] = render_vace(model, *vace[model], kept.get("label"), kept.get("description"))
+        else:
+            old.unlink(missing_ok=True)
     for model, regions in wan.items():
         old = OUT / f"{model}.toml"
         kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}

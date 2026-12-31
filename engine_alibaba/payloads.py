@@ -116,6 +116,8 @@ def build_input(
         return _sketch_body(spec, parameters, prompt, item), warnings
     if spec.model == "wanx2.1-imageedit":
         return _imageedit_body(spec, parameters, prompt, item), warnings
+    if spec.model in ("wan2.1-vace-plus", "wanx2.1-vace-plus"):
+        return _vace_body(spec, parameters, prompt, item), warnings
     if spec.model.startswith("qwen-mt-image"):
         return _translate_body(spec, parameters, item), warnings
     if spec.model == "image-erase-completion":
@@ -260,6 +262,17 @@ def _imageedit_body(spec: EndpointSpec, parameters: dict, prompt: str, item: Inp
     if masked:
         inputs["mask_image_url"] = pictures[1]
     return {"input": inputs, "parameters": parameters}
+
+
+def _vace_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
+    pictures = list(item.reference_urls)
+    if not 1 <= len(pictures) <= spec.max_images:
+        raise EngineError(f"{spec.model} takes 1 to {spec.max_images} pictures; {item.path.name} has {len(pictures)}")
+    roles = ["obj"] * len(pictures)
+    if parameters.pop("last_picture_background", False):
+        roles[-1] = "bg"
+    parameters["obj_or_bg"] = roles
+    return {"input": {"prompt": prompt, "function": "image_reference", "ref_images_url": pictures}, "parameters": parameters}
 
 
 def _translate_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> dict:
