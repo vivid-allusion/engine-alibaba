@@ -13,6 +13,8 @@ import tomllib
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent)); from wan27_video import read_wan27_video, render_wan27_video  # -I leaves the script's folder off the path
+
 BASE = "https://www.alibabacloud.com/help/en/model-studio/"
 BASE_ZH = "https://help.aliyun.com/zh/model-studio/"  # the only list with the Kling pictures and most Vidu ones
 ENGINE = Path(__file__).resolve().parent.parent / "engine_alibaba"
@@ -1250,6 +1252,7 @@ def main():
     made = {}
     style = unsaved(read_style, ap.parse_args().docs)
     vidu_startend = unsaved(read_vidu_startend, ap.parse_args().docs)
+    made.update(render_wan27_video(unsaved(read_wan27_video, ap.parse_args().docs)))
     old = ENGINE / "endpoints" / "VID-Models" / "video-style-transform.toml"
     if style:
         kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
