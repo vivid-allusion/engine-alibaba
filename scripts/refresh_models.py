@@ -66,6 +66,7 @@ KLING_VIDEO = {  # model: label of a new file
 VIDU = {  # model: label of a new file
     "vidu-image": "Vidu Image", "vidu-image-pro": "Vidu Image Pro", "vidu-image-lite": "Vidu Image Lite",
     "viduq2-fast": "Vidu Q2 Fast Image", "viduq2-pro": "Vidu Q2 Pro Image", "viduq3-fast": "Vidu Q3 Fast Image",
+    "viduq3.1-fast": "Vidu Q3.1 Fast Image",
 }
 VIDU_I2V = {  # model: label of a new file
     "viduq4-preview": "Vidu Q4 Preview", "viduq3-pro-fast": "Vidu Q3 Pro Fast", "viduq3-pro": "Vidu Q3 Pro",
@@ -247,12 +248,19 @@ def read_vidu(docs, english):
     english = named(english)
     vidu = {}
     for model, slug in pages.items():
-        if not sizes.get(model):
+        if model != "viduq3.1-fast" and not sizes.get(model):
             sys.exit(f"The reference no longer says {model}'s sizes")
         regions = regions_of(docs, model, slug, zh=True)
         if model in english:
             regions |= regions_of(docs, model, english[model])
-        vidu[model] = regions, [(f"{w}*{h}",) * 2 for w, h in sizes[model]]
+        if model == "viduq3.1-fast":  # its resolution always wins over size
+            offered = [re.findall(r"(?m)^\s*- `([\w:]+)`", find(rf"(?s)<strong>{key}</strong> `(.*?)<strong>[\w\\]+</strong> `", ref, f"{model}'s {key}").group(1))
+                       for key in ("resolution", r"aspect\\_ratio")]
+            if not all(offered):
+                sys.exit(f"The reference no longer lists {model}'s resolutions and shapes")
+            vidu[model] = regions, offered
+        else:
+            vidu[model] = regions, [(f"{w}*{h}",) * 2 for w, h in sizes[model]]
     return vidu
 
 
@@ -858,9 +866,15 @@ def render_vidu(model, regions, sizes, label, description):
     label = label or VIDU[model]
     description = description or f"{label}: pictures from words and from up to 14 pictures, through Alibaba Cloud Model Studio."
     parts = [header(f"{model}-reference2image", label, description, f"vidu/{model}_reference2image")]
-    parts.append(size_param("1024*1024", sizes, "Output size, width*height."))
-    parts.append(boolean("watermark", "Watermark", "false", "Add a watermark."))
-    parts.append(SEED.replace("when empty.", "when empty or 0."))
+    watermark = boolean("watermark", "Watermark", "false", "Add a watermark.")
+    if model == "viduq3.1-fast":  # no seed: it does nothing for this model
+        resolutions, ratios = sizes
+        parts += [select("resolution", "Resolution", "1K", [(v, v) for v in resolutions]),
+                  select("aspect_ratio", "Aspect ratio", "auto", [(v, "Auto" if v == "auto" else v) for v in ratios]),
+                  watermark]
+    else:
+        parts += [size_param("1024*1024", sizes, "Output size, width*height."), watermark,
+                  SEED.replace("when empty.", "when empty or 0.")]
     return "\n".join(parts + address_params(regions))
 
 
