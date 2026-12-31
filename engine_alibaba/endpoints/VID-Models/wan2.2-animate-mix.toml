@@ -1,0 +1,50 @@
+id = "wan2.2-animate-mix"
+label = "Wan 2.2 Animate Mix"
+category = "VID"
+platform = "alibaba"
+endpoint = "wan2.2-animate-mix"
+description = "Wan 2.2 Animate Mix: the person in one picture takes the place of the person in one clip, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "video"
+prompt = "none"
+slots = ["reference_image", "reference_video"]
+
+[params.mode]
+label = "Mode"
+type = "select"
+default = "wan-std"
+options = [
+  { value = "wan-std", label = "wan-std" },
+  { value = "wan-pro", label = "wan-pro" },
+]
+
+[params.check_image]
+label = "Check picture"
+type = "boolean"
+default = true
+note = "Let Alibaba check the picture first."
+
+[params.watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Add a watermark."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "ap-southeast-1"
+options = [
+  { value = "ap-southeast-1", label = "Singapore" },
+  { value = "cn-beijing", label = "China (Beijing)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."

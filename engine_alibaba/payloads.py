@@ -141,6 +141,8 @@ def build_input(
         return _upscale_body(spec, parameters, item), warnings
     if spec.model == "wan2.2-s2v":
         return _s2v_body(spec, parameters, item), warnings
+    if spec.model.startswith("wan2.2-animate-"):
+        return _animate_body(spec, parameters, item), warnings
     if re.match(r"wanx?2\.[12]-(t2v|i2v|kf2v)-", spec.model):
         return _wan21_video_body(spec, parameters, prompt, item), warnings
     if spec.model == "wan2.5-i2v-preview":
@@ -449,6 +451,18 @@ def _s2v_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> dict:
     if len(pictures) != 1 or len(sounds) != 1:
         raise EngineError(f"{spec.model} takes 1 picture and 1 sound; {item.path.name} has {len(pictures)} and {len(sounds)}")
     return {"input": {"image_url": pictures[0], "audio_url": sounds[0]}, "parameters": parameters}
+
+
+def _animate_body(spec: EndpointSpec, parameters: dict, item: InputFile) -> dict:
+    references = item.references or {}
+    pictures = [*item.reference_urls, *references.get("reference_image", [])]
+    clips = references.get("reference_video", [])
+    if len(pictures) != 1 or len(clips) != 1:
+        raise EngineError(f"{spec.model} takes 1 picture and 1 clip; {item.path.name} has {len(pictures)} and {len(clips)}")
+    inputs = {"image_url": pictures[0], "video_url": clips[0]}
+    if "watermark" in parameters:
+        inputs["watermark"] = parameters.pop("watermark")
+    return {"input": inputs, "parameters": parameters}
 
 
 def _wan21_video_body(spec: EndpointSpec, parameters: dict, prompt: str, item: InputFile) -> dict:
