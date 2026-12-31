@@ -72,6 +72,9 @@ def build_input(
         ratio = parameters.pop("ratio", "16:9")
         tier = parameters.pop("resolution", "720P")
         parameters["size"] = _PIXVERSE_SIZES[tier][_PIXVERSE_RATIOS.index(ratio)]
+    elif spec.model == "wan2.6-t2v":
+        ratio = parameters.pop("ratio", "16:9")
+        parameters["size"] = _WAN26_SIZES[parameters.pop("resolution", "1080P")][_WAN26_RATIOS.index(ratio)]
     elif spec.model in ("pixverse/pixverse-v7-t2v", "pixverse/pixverse-v6-max-t2v"):
         parameters["aspect_ratio"] = parameters.pop("ratio", "16:9")
     elif spec.model in ("pixverse/pixverse-v7-r2v", "pixverse/pixverse-v6-r2v-omni"):
@@ -154,7 +157,7 @@ def build_input(
     inputs: dict[str, Any] = {}
     if prompt and not spec.prompt_never:
         inputs[PROMPT_KEY] = prompt
-    if media and spec.model == "wan2.7-t2v":
+    if media and spec.model in ("wan2.6-t2v", "wan2.7-t2v"):
         inputs["audio_url"] = media.pop()["url"]
     if media:
         inputs["media"] = media
@@ -358,6 +361,13 @@ _PIXVERSE_V56_SIZES = {
 }
 
 
+_WAN26_RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4"]
+_WAN26_SIZES = {
+    "720P": ["1280*720", "720*1280", "960*960", "1088*832", "832*1088"],
+    "1080P": ["1920*1080", "1080*1920", "1440*1440", "1632*1248", "1248*1632"],
+}
+
+
 def _pixverse_media(model: str, item: InputFile) -> list[dict]:
     kind = model.rsplit("-", 1)[1]
     if model in ("pixverse/pixverse-v7-r2v", "pixverse/pixverse-v6-r2v-omni"):
@@ -474,7 +484,7 @@ def _media(model: str, item: InputFile) -> list[dict]:
         for kind, most in (("reference_image", 10), ("reference_video", 5), ("reference_audio", 5)):
             if kinds.count(kind) > most:
                 raise EngineError(f"{model} takes at most {most} {kind}; {item.path.name} has {kinds.count(kind)}")
-    if model == "wan2.7-t2v" and [entry["type"] for entry in media] not in ([], ["reference_audio"]):
+    if model in ("wan2.6-t2v", "wan2.7-t2v") and [entry["type"] for entry in media] not in ([], ["reference_audio"]):
         raise EngineError(f"{model} takes at most one reference_audio and no other media: {item.path.name}")
     if model == "wan2.7-i2v-2026-04-25":
         renamed = {"reference_video": "first_clip", "reference_audio": "driving_audio"}
