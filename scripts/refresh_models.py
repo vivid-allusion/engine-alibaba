@@ -540,6 +540,18 @@ def read_wan26(docs):
     return wan26
 
 
+def read_wan26_i2v(docs):
+    slug = dict(re.findall(r"\[(wan2\.6-i2v(?:-flash)?)\]\(/help/en/model-studio/([\w\-]+)\)", fetch(docs, "model-list-video-generation")))
+    found = {}
+    for model, page in slug.items():
+        ref = fetch(docs, "legacy-image-to-video-api-reference")
+        tiers, tier = find(rf"- {re.escape(model)}: Valid values: ([\dP, ]+)\. Default value: `(\d+P)`", ref, f"{model}'s resolutions").groups()
+        length = find(rf"- {re.escape(model)}: The value is an integer in \\\[(\d+), (\d+)]\. Default value: (\d+)", ref, f"{model}'s duration").groups()
+        most = find(r"wan2\.6 and wan2\.5 series models: no more than (\d+) characters", ref, "how long a Wan 2.6 prompt may be").group(1)
+        found[model] = regions_of(docs, model, page), re.findall(r"\d+P", tiers), tier, *length, most
+    return found
+
+
 def read_cosyvoice(docs):
     models = re.findall(r"\[(cosyvoice-v3[\w.\-]*)\]\(", fetch(docs, "model-list-speech-synthesis"))
     if not models:
@@ -1170,6 +1182,27 @@ def render_wan26(model, regions, res, least, most, label, description):
     return "\n".join(parts + address_params(regions))
 
 
+def render_wan26_i2v(model, regions, res, res_default, least, high, default, most, label, description):
+    label = label or "Wan 2.6 Image to Video" + (" Flash" if model.endswith("flash") else "")
+    description = description or f"{label}: video from one picture, with an optional sound, through Alibaba Cloud Model Studio."
+    parts = [header(model, label, description)
+             .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')
+             .replace('prompt = "required"', 'prompt = "optional"')
+             + 'image_url_param = "image_urls"\nslots = ["first_frame", "reference_audio"]\n'
+             'media_lists = ["image_urls", "reference_audio"]\n'
+             f'duration_param_name = "duration"\nmax_prompt = {most}\n',
+             select("resolution", "Resolution", res_default, [(v, v) for v in res], "Output resolution."),
+             f'[params.duration]\nlabel = "Duration"\ntype = "integer"\ndefault = {default}\nmin = {least}\nmax = {high}\nnote = "Seconds."\n',
+             select("shot_type", "Shots", "single", [("single", "Single shot"), ("multi", "Several shots")],
+                    "Several shots needs prompt rewriting on.")]
+    if model.endswith("flash"):
+        parts.append(boolean("audio", "Sound", "true", "Make the video with sound."))
+    parts += [boolean("prompt_extend", "Prompt rewriting", "true", "Let Alibaba rewrite the prompt before generating."),
+              boolean("watermark", "Watermark", "false", "Add a watermark."), SEED,
+              '[params.negative_prompt]\nlabel = "Negative prompt"\ntype = "text"\nnote = "What the video should not show."\n']
+    return "\n".join(parts + address_params(regions))
+
+
 def render_cosyvoice(model, regions, voice, aigc, ranges, label, description):
     label = label or "CosyVoice " + " ".join(w if w.startswith("v") else w.capitalize() for w in model.removeprefix("cosyvoice-").split("-"))
     description = description or f"{label}: speech from words, through Alibaba Cloud Model Studio."
@@ -1447,6 +1480,14 @@ def main():
         if model in wan26:
             kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
             made[old] = render_wan26(model, *wan26[model], kept.get("label"), kept.get("description"))
+        else:
+            old.unlink(missing_ok=True)
+    wan26_i2v = unsaved(read_wan26_i2v, ap.parse_args().docs)
+    for model in ("wan2.6-i2v", "wan2.6-i2v-flash") if wan26_i2v is not None else ():
+        old = ENGINE / "endpoints" / "VID-Models" / f"{model}.toml"
+        if model in wan26_i2v:
+            kept = tomllib.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+            made[old] = render_wan26_i2v(model, *wan26_i2v[model], kept.get("label"), kept.get("description"))
         else:
             old.unlink(missing_ok=True)
     for stale in OUT.glob("qwen-image-*.toml"):

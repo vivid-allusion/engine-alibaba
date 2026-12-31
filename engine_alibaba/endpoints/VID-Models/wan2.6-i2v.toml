@@ -1,0 +1,87 @@
+id = "wan2.6-i2v"
+label = "Wan 2.6 Image to Video"
+category = "VID"
+platform = "alibaba"
+endpoint = "wan2.6-i2v"
+description = "Wan 2.6 Image to Video: video from one picture, with an optional sound, through Alibaba Cloud Model Studio."
+
+[pricing]
+note = "unset — take the price from the provider's own pricing page before shipping"
+
+[general]
+kind = "video"
+prompt = "optional"
+image_url_param = "image_urls"
+slots = ["first_frame", "reference_audio"]
+media_lists = ["image_urls", "reference_audio"]
+duration_param_name = "duration"
+max_prompt = 1500
+
+[params.resolution]
+label = "Resolution"
+type = "select"
+default = "1080P"
+options = [
+  { value = "720P", label = "720P" },
+  { value = "1080P", label = "1080P" },
+]
+note = "Output resolution."
+
+[params.duration]
+label = "Duration"
+type = "integer"
+default = 5
+min = 2
+max = 15
+note = "Seconds."
+
+[params.shot_type]
+label = "Shots"
+type = "select"
+default = "single"
+options = [
+  { value = "single", label = "Single shot" },
+  { value = "multi", label = "Several shots" },
+]
+note = "Several shots needs prompt rewriting on."
+
+[params.prompt_extend]
+label = "Prompt rewriting"
+type = "boolean"
+default = true
+note = "Let Alibaba rewrite the prompt before generating."
+
+[params.watermark]
+label = "Watermark"
+type = "boolean"
+default = false
+note = "Add a watermark."
+
+[params.seed]
+label = "Seed"
+type = "integer"
+min = 0
+max = 2147483647
+note = "Random when empty."
+
+[params.negative_prompt]
+label = "Negative prompt"
+type = "text"
+note = "What the video should not show."
+
+[params.region]
+label = "Region"
+type = "select"
+default = "eu-central-1"
+options = [
+  { value = "ap-southeast-1", label = "Singapore" },
+  { value = "cn-beijing", label = "China (Beijing)" },
+  { value = "us-east-1", label = "US (Virginia)" },
+  { value = "eu-central-1", label = "Germany (Frankfurt)" },
+]
+note = "The region your workspace and API key belong to."
+
+[params.workspace_id]
+label = "Workspace ID"
+type = "text"
+note = "From the workspace settings in the Model Studio console; ALIBABA_WORKSPACE_ID when empty."
