@@ -1,4 +1,4 @@
-"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, Vidu image-to-video and Wan 3.0 video TOMLs from Alibaba's lists and model pages.
+"""Rewrite the Qwen-Image, Wan, Z-Image, Kling, Vidu, sketch, poster, picture-edit, picture-translation, picture-erase, PixVerse v6 video, PixVerse v7, v6 Max and v5.6 text-to-video, PixVerse v7 image-to-video, Vidu image-to-video and Wan 3.0 video TOMLs from Alibaba's lists and model pages.
 
     refresh_models.py                 read the live pages
     refresh_models.py --docs FOLDER   read saved copies (page name + ".md"; the China site's in FOLDER/zh/), no network
@@ -70,8 +70,9 @@ PIXVERSE = {  # kind: reference page, extra [general] lines
     "kf2v": ("pixverse-keyframe-to-video-api-reference", 'image_url_param = "image_urls"\nmedia_lists = ["image_urls"]\n'),
     "r2v": ("pixverse-reference-to-video-api-reference", 'slots = ["reference_image"]\nmedia_lists = ["reference_image"]\n'),
 }
-PIXVERSE_ZH = {  # text-to-video model on the China list only: label of a new file, shortest duration (None: the page lists the durations), longest prompt, resolutions
+PIXVERSE_ZH = {  # text- or image-to-video model on the China list only: label of a new file, shortest duration (None: the page lists the durations), longest prompt, resolutions
     "pixverse-v7-t2v": ("PixVerse v7", 3, 20000, ("480P", "720P", "1080P", "2K")),
+    "pixverse-v7-it2v": ("PixVerse v7", 3, 20000, ("480P", "720P", "1080P", "2K")),
     "pixverse-v6-max-t2v": ("PixVerse v6 Max", 1, 5000, ("360P", "540P", "720P", "1080P")),
     "pixverse-v5.6-t2v": ("PixVerse v5.6", None, 2048, ("360P", "540P", "720P", "1080P")),
 }
@@ -305,7 +306,7 @@ def read_pixverse(docs):
 def read_pixverse_zh(docs, model):
     if not re.search(rf"\[pixverse/{model}\]\(", fetch(docs, "model-list-video-generation", zh=True)):
         return ()
-    ref = fetch(docs, "pixverse-text-to-video-api-reference", zh=True)
+    ref = fetch(docs, PIXVERSE[model.rsplit("-", 1)[1]][0], zh=True)
     low = PIXVERSE_ZH[model][1]
     if low is None:  # 1080P takes fewer, which payloads.py refuses
         top = find(rf"pixverse/{model}：\s*- 当 size 为 360P / 540P / 720P 对应的所有分辨率时：取值为([\d、]+)。",
@@ -600,12 +601,15 @@ def render_pixverse_zh(model, regions, top, label, description):
         duration = select("duration", "Duration", "5", [(v, v) for v in top], "Seconds.")
     else:
         duration = f'[params.duration]\nlabel = "Duration"\ntype = "integer"\ndefault = 5\nmin = {low}\nmax = {top}\nnote = "Seconds."\n'
-    parts = [header(model, label or f"{name} Text to Video",
-                    description or f"{name} video from words through Alibaba Cloud Model Studio (Beijing only).", f"pixverse/{model}")
+    kind = model.rsplit("-", 1)[1]
+    what, source = ("Image to Video", "one picture") if kind == "it2v" else ("Text to Video", "words")
+    parts = [header(model, label or f"{name} {what}",
+                    description or f"{name} video from {source} through Alibaba Cloud Model Studio (Beijing only).", f"pixverse/{model}")
              .replace('category = "IMG"', 'category = "VID"').replace('kind = "image"', 'kind = "video"')
-             + f'duration_param_name = "duration"\nmax_prompt = {longest}\n',
+             + PIXVERSE[kind][1] + f'duration_param_name = "duration"\nmax_prompt = {longest}\n',
              select("resolution", "Resolution", "720P", [(v, v) for v in tiers], "Output resolution."),
-             select("ratio", "Aspect ratio", "16:9", [(v, v) for v in ratios]),
+             # A picture sets the shape itself.
+             *([select("ratio", "Aspect ratio", "16:9", [(v, v) for v in ratios])] if kind == "t2v" else []),
              duration,
              boolean("audio", "Audio", "false", "Generate sound with the video."),
              boolean("watermark", "Watermark", "false", "Add a watermark."), SEED]
