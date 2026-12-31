@@ -73,6 +73,9 @@ def build_input(
         parameters["size"] = _PIXVERSE_SIZES[tier][_PIXVERSE_RATIOS.index(ratio)]
     elif spec.model in ("pixverse/pixverse-v7-t2v", "pixverse/pixverse-v6-max-t2v"):
         parameters["aspect_ratio"] = parameters.pop("ratio", "16:9")
+    elif spec.model == "pixverse/pixverse-v7-r2v":
+        parameters["aspect_ratio"] = parameters.pop("ratio", "16:9")
+        parameters["duration"] = _to_int(parameters.get("duration", 5))
     elif spec.model == "pixverse/pixverse-v5.6-t2v":
         ratio = parameters.pop("ratio", "16:9")
         tier = parameters.pop("resolution", "720P")
@@ -341,6 +344,16 @@ _PIXVERSE_V56_SIZES = {
 
 def _pixverse_media(model: str, item: InputFile) -> list[dict]:
     kind = model.rsplit("-", 1)[1]
+    if model == "pixverse/pixverse-v7-r2v":
+        references = item.references or {}
+        media = [{"type": slot.removeprefix("reference_") + "_url", "url": url}
+                 for slot in ("reference_image", "reference_video", "reference_audio") for url in references.get(slot, [])]
+        if not media:
+            raise EngineError(f"{model} needs at least one reference; {item.path.name} has none")
+        for slot, most in (("reference_image", 30), ("reference_video", 5)):
+            if len(references.get(slot, [])) > most:
+                raise EngineError(f"{model} takes at most {most} {slot}; {item.path.name} has {len(references[slot])}")
+        return media
     if kind == "r2v":
         urls = (item.references or {}).get("reference_image", [])
         types = ["image_url"] * len(urls)
